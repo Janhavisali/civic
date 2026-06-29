@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html class="light" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Report Civic Issue | CivicSense AI</title>
+    
+    <!-- Tailwind CSS with Forms and Container Queries plugins -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    
+    <!-- Google Fonts & Material Symbols -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+    
+    <!-- Canvas Confetti for submission success -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <!-- Google Maps JavaScript API -->
+    <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAtsN151TDwmH5NK46v4JgI41eCCxSyOXs&libraries=places"></script>
+
+    
+    <!-- Custom Tailwind Configuration -->
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#2D6A4F",
+                        "on-primary": "#FFFFFF",
+                        "slate-heading": "#0F172A",
+                        "slate-body": "#475569",
+                        "background": "#F8FAFC",
+                        "surface-glass": "rgba(255, 255, 255, 0.72)",
+                        "outline": "#E2E8F0"
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "card": "24px",
+                        "full": "9999px"
+                    },
+                    spacing: {
+                        "container-max": "800px",
+                        "gutter": "24px"
+                    },
+                    fontFamily: {
+                        "sans": ["Inter", "system-ui", "sans-serif"]
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: saturate(180%) blur(24px);
+            -webkit-backdrop-filter: saturate(180%) blur(24px);
+        }
+        
+        .apple-shadow {
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.02);
+        }
+        
+        .apple-shadow-lg {
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.08), 0 1px 5px rgba(0, 0, 0, 0.03);
+        }
+
+        /* Scanning overlay animation */
+        @keyframes scan {
+            0% { top: 0%; opacity: 0.8; }
+            50% { top: 100%; opacity: 0.8; }
+            100% { top: 0%; opacity: 0.8; }
+        }
+        .scanning-bar {
+            animation: scan 2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-background text-slate-body overflow-x-hidden min-h-screen pb-16">
+
+    <!-- Simple Navigation Bar -->
+    <nav class="sticky top-0 w-full z-40 bg-white/70 backdrop-blur-md border-b border-outline/50">
+        <div class="flex justify-between items-center h-16 px-gutter max-w-container-max mx-auto">
+            <!-- Brand Logo -->
+            <a href="index.html" class="flex items-center gap-2 group">
+                <div class="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-white shadow-md shadow-primary/15 group-hover:scale-105 transition-all">
+                    <span class="material-symbols-outlined text-[18px] font-bold">arrow_back</span>
+                </div>
+                <span class="text-sm font-bold text-slate-heading">Back to Home</span>
+            </a>
+            
+            <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-primary font-bold">campaign</span>
+                <span class="font-extrabold text-slate-heading text-lg">CivicSense<span class="text-primary">.ai</span></span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="max-w-container-max mx-auto px-gutter mt-8">
+        
+        <!-- Header Introduction -->
+        <div class="text-center md:text-left mb-8">
+            <h1 class="text-3xl font-black tracking-tight text-slate-heading mb-2">Report a Community Issue</h1>
+            <p class="text-slate-body text-sm md:text-base">
+                Use our simple, touch-friendly reporter. Upload a photo, record audio, or detect location. Our AI does the rest.
+            </p>
+        </div>
+
+        <!-- Form Card -->
+        <div class="glass-card rounded-card border border-outline/60 p-6 sm:p-8 apple-shadow-lg space-y-8 relative overflow-hidden">
+            
+            <!-- SECTION 1: PHOTO INPUT (DRAG-DROP & CAMERA CAPTURE) -->
+            <div class="space-y-4">
+                <div class="flex justify-between items-center">
+                    <label class="block text-xs font-bold text-slate-heading uppercase tracking-wider">Step 1: Visual Evidence (Photo)</label>
+                    <span class="text-xs text-primary font-semibold flex items-center gap-1">
+                        <span class="material-symbols-outlined text-[14px]">auto_awesome</span>
+                        AI Auto-Classification Enabled
+                    </span>
+                </div>
+
+                <!-- Drag & Drop Zone -->
+                <div id="drop-zone" class="relative overflow-hidden border-2 border-dashed border-outline hover:border-primary/50 cursor-pointer rounded-2xl p-8 text-center bg-white hover:bg-slate-50/50 transition-all flex flex-col items-center justify-center gap-3 min-h-[180px] group">
+                    <input type="file" id="file-input" accept="image/*" class="hidden">
+                    
+                    <div id="upload-prompt" class="flex flex-col items-center gap-2">
+                        <div class="w-12 h-12 rounded-xl bg-slate-50 text-slate-500 flex items-center justify-center border border-outline group-hover:scale-105 group-hover:text-primary transition-all">
+                            <span class="material-symbols-outlined text-2xl">add_a_photo</span>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-heading">Drag photo here or tap to upload</p>
+                        <p class="text-xs text-slate-body/60">Take a photo, choose file, or drag and drop</p>
+                    </div>
+
+                    <!-- Image Preview Container -->
+                    <div id="preview-container" class="hidden relative w-full max-h-[300px] overflow-hidden rounded-xl">
+                        <img id="image-preview" src="#" alt="Preview" class="w-full max-h-[300px] object-cover rounded-xl">
+                        <div id="scanning-overlay" class="hidden absolute inset-0 bg-primary/10 backdrop-blur-[1px]">
+                            <div class="absolute left-0 right-0 h-1 bg-primary/75 shadow-lg shadow-primary/50 scanning-bar"></div>
+                            <div class="absolute inset-0 flex items-center justify-center bg-slate-900/40 text-white font-bold text-sm tracking-wide gap-2">
+                                <span class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
+                                AI SCANNING & CLASSIFYING...
+                            </div>
+                        </div>
+                        <button id="remove-image-btn" type="button" class="absolute top-2 right-2 bg-slate-900/80 text-white hover:bg-slate-900 p-2 rounded-full shadow-md transition-colors flex items-center justify-center">
+                            <span class="material-symbols-outlined text-sm font-bold">close</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Camera Access Panel -->
+                <div class="flex flex-col gap-3">
+                    <div class="flex gap-3">
+                        <button id="camera-toggle-btn" type="button" class="flex-1 inline-flex justify-center items-center gap-2 border border-outline bg-white hover:bg-slate-50 px-5 py-3.5 rounded-xl font-bold text-sm text-slate-heading active:scale-[0.98] transition-all">
+                            <span class="material-symbols-outlined text-[18px]">photo_camera</span>
+                            Use Camera
+                        </button>
+                    </div>
+                    
+                    <!-- Camera Stream Box -->
+                    <div id="camera-box" class="hidden flex-col gap-3 p-3 bg-slate-900 rounded-2xl relative overflow-hidden">
+                        <video id="camera-stream" autoplay playsinline class="w-full rounded-xl bg-black max-h-[300px] object-cover transform -scale-x-100"></video>
+                        <div class="flex gap-2.5">
+                            <button id="camera-snap-btn" type="button" class="flex-1 bg-primary text-on-primary font-bold text-sm py-3.5 rounded-xl flex items-center justify-center gap-2 hover:opacity-95 active:scale-95 transition-all">
+                                <span class="material-symbols-outlined text-[18px]">radio_button_checked</span>
+                                Capture Photo
+                            </button>
+                            <button id="camera-close-btn" type="button" class="bg-slate-800 text-white hover:bg-slate-700 font-bold text-sm px-4 rounded-xl flex items-center justify-center active:scale-95 transition-all">
+                                Cancel
+                            </button>
+                        </div>
+                        <!-- Canvas for snapshot extraction -->
+                        <canvas id="camera-canvas" class="hidden"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-outline/60">
+
+            <!-- SECTION 2: AUDIO DESCRIPTIONS (VOICE MEMO) -->
+            <div class="space-y-4">
+                <label class="block text-xs font-bold text-slate-heading uppercase tracking-wider">Step 2: Add Voice Note (Optional)</label>
+                
+                <div class="bg-white rounded-2xl border border-outline p-5 flex flex-col sm:flex-row items-center gap-5 justify-between">
+                    <!-- Left info details -->
+                    <div class="flex items-center gap-3">
+                        <div id="voice-icon-box" class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center justify-center flex-shrink-0">
+                            <span class="material-symbols-outlined text-2xl">mic</span>
+                        </div>
+                        <div class="text-center sm:text-left">
+                            <h4 class="font-bold text-slate-heading text-sm" id="voice-title">Record Voice Explanation</h4>
+                            <p class="text-xs text-slate-body/75" id="voice-hint">Explain the issue verbally in any language. Easy for hands-free!</p>
+                        </div>
+                    </div>
+
+                    <!-- Right control actions -->
+                    <div class="flex items-center gap-3 w-full sm:w-auto">
+                        <!-- Record button -->
+                        <button id="voice-record-btn" type="button" class="flex-1 sm:flex-none bg-rose-600 text-white hover:bg-rose-700 px-5 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition-all">
+                            <span class="material-symbols-outlined text-[18px]">fiber_manual_record</span>
+                            <span id="record-btn-text">Record</span>
+                        </button>
+                        
+                        <!-- Playback wrapper -->
+                        <div id="audio-playback-box" class="hidden items-center gap-2 w-full sm:w-auto">
+                            <button id="voice-play-btn" type="button" class="bg-primary text-on-primary hover:bg-primary/95 p-3 rounded-xl flex items-center justify-center shadow-sm active:scale-95 transition-all">
+                                <span class="material-symbols-outlined">play_arrow</span>
+                            </button>
+                            <button id="voice-delete-btn" type="button" class="bg-slate-100 text-slate-500 hover:text-rose-600 p-3 rounded-xl border border-outline flex items-center justify-center active:scale-95 transition-all">
+                                <span class="material-symbols-outlined">delete</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Custom Visualizer Simulator -->
+                <div id="voice-visualizer" class="hidden p-4 rounded-xl bg-slate-900 flex-col items-center justify-center gap-3">
+                    <div class="flex items-end justify-center gap-1 h-12">
+                        <!-- Visualizer bars -->
+                        <div class="w-1.5 bg-rose-500 rounded-full h-2 animate-pulse"></div>
+                        <div class="w-1.5 bg-rose-500 rounded-full h-6 animate-pulse" style="animation-delay: 0.1s"></div>
+                        <div class="w-1.5 bg-rose-500 rounded-full h-10 animate-pulse" style="animation-delay: 0.2s"></div>
+                        <div class="w-1.5 bg-rose-500 rounded-full h-8 animate-pulse" style="animation-delay: 0.3s"></div>
+                        <div class="w-1.5 bg-rose-500 rounded-full h-4 animate-pulse" style="animation-delay: 0.4s"></div>
+                        <div class="w-1.5 bg-rose-500 rounded-full h-8 animate-pulse" style="animation-delay: 0.5s"></div>
+                        <div class="w-1.5 bg-rose-500 rounded-full h-10 animate-pulse" style="animation-delay: 0.6s"></div>
+                        <div class="w-1.5 bg-rose-500 rounded-full h-6 animate-pulse" style="animation-delay: 0.7s"></div>
+                        <div class="w-1.5 bg-rose-500 rounded-full h-2 animate-pulse" style="animation-delay: 0.8s"></div>
+                    </div>
+                    <span id="recording-timer" class="text-xs font-bold text-rose-500 tracking-widest uppercase">0:00 Recording...</span>
+                </div>
+            </div>
+
+            <hr class="border-outline/60">
+
+            <!-- SECTION 3: AUTOMATIC LOCATION DETECTION -->
+            <div class="space-y-4">
+                <label class="block text-xs font-bold text-slate-heading uppercase tracking-wider">Step 3: Location Details</label>
+                
+                <div class="flex flex-col md:flex-row gap-4">
+                    <!-- Location Status Box -->
+                    <div class="flex-1 bg-white border border-outline rounded-2xl p-5 flex flex-col justify-between">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-primary flex items-center justify-center flex-shrink-0">
+                                <span class="material-symbols-outlined text-xl">location_on</span>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-slate-heading text-sm">Target Address</h4>
+                                <p id="location-text" class="text-sm font-semibold text-primary mt-0.5">Location not detected yet.</p>
+                                <p id="location-coords" class="text-[11px] text-slate-body/55 mt-0.5">Click Detect Location below for coordinates.</p>
+                            </div>
+                        </div>
+                        
+                        <button id="location-detect-btn" type="button" class="mt-4 w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-95 transition-all">
+                            <span class="material-symbols-outlined text-[18px]">my_location</span>
+                            Auto-Detect Location
+                        </button>
+                    </div>
+
+                    <!-- Mini Map Mockup/Display -->
+                    <div class="w-full md:w-[260px] h-[170px] md:h-auto rounded-2xl overflow-hidden bg-slate-100 border border-outline relative flex flex-col justify-stretch">
+                        <div id="location-map" class="w-full h-full min-h-[170px]"></div>
+                    </div>
+
+                </div>
+            </div>
+
+            <hr class="border-outline/60">
+
+            <!-- AI ANALYSIS RESULT CARD (hidden until analysis complete) -->
+            <div id="ai-result-card" class="hidden space-y-4 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 to-emerald-50 p-5">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                            <span class="material-symbols-outlined text-[18px]">auto_awesome</span>
+                        </div>
+                        <div>
+                            <h3 class="font-extrabold text-slate-heading text-sm">Gemini AI Analysis</h3>
+                            <p class="text-[10px] text-slate-body/60 font-semibold">Review and edit before submitting</p>
+                        </div>
+                    </div>
+                    <!-- Confidence Badge -->
+                    <div id="ai-confidence-badge" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full font-black text-xs">
+                        <span class="material-symbols-outlined text-[14px]">psychology</span>
+                        <span id="ai-confidence-text">—% Confidence</span>
+                    </div>
+                </div>
+
+                <!-- Low confidence warning -->
+                <div id="ai-low-confidence-warning" class="hidden items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs font-semibold text-amber-800">
+                    <span class="material-symbols-outlined text-amber-600 text-sm">warning</span>
+                    <span>AI confidence is below 60%. Please confirm the category before submitting.</span>
+                </div>
+
+                <!-- AI Result Grid -->
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-slate-body/50 uppercase tracking-wider">AI Suggested Title</label>
+                        <p id="ai-title-display" class="font-bold text-slate-heading leading-snug">—</p>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-slate-body/50 uppercase tracking-wider">Category Detected</label>
+                        <p id="ai-category-display" class="font-bold text-primary">—</p>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-slate-body/50 uppercase tracking-wider">Severity Assessed</label>
+                        <p id="ai-severity-display" class="font-bold text-slate-heading">—</p>
+                    </div>
+                    <div class="col-span-2 space-y-1">
+                        <label class="text-[10px] font-bold text-slate-body/50 uppercase tracking-wider">AI Suggested Description</label>
+                        <p id="ai-desc-display" class="font-medium text-slate-body leading-relaxed">—</p>
+                    </div>
+                </div>
+
+                <p class="text-[10px] text-slate-body/50 font-semibold">✏️ You can edit any field below before submitting.</p>
+            </div>
+
+            <hr class="border-outline/60">
+
+            <!-- SECTION 4: AI CATEGORY & SEVERITY -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- AI Category Input -->
+                <div class="space-y-3 relative">
+                    <div class="flex justify-between items-center">
+                        <label class="block text-xs font-bold text-slate-heading uppercase tracking-wider">Issue Category</label>
+                        <span id="ai-badge" class="hidden text-[10px] font-black text-primary bg-primary/10 px-2 py-0.5 rounded-full flex items-center gap-0.5">
+                            <span class="material-symbols-outlined text-[10px]">auto_awesome</span> AI DETECTED
+                        </span>
+                    </div>
+                    
+                    <select id="issue-category" class="w-full rounded-xl border border-outline px-4 py-3.5 text-sm font-semibold text-slate-heading focus:border-primary focus:ring-1 focus:ring-primary transition-all">
+                        <option value="roads">Road Damage / Pothole</option>
+                        <option value="sanitation">Sanitation / Waste Dump</option>
+                        <option value="water">Water Leakage / Pipe Damage</option>
+                        <option value="utility">Utility / Street Light Out</option>
+                        <option value="other">Other Infrastructure Issue</option>
+                    </select>
+                </div>
+
+                <!-- Severity Indicator -->
+                <div class="space-y-3">
+                    <label class="block text-xs font-bold text-slate-heading uppercase tracking-wider">Severity Level</label>
+                    <input type="hidden" id="issue-severity" value="Medium">
+                    
+                    <!-- Severity Buttons -->
+                    <div class="grid grid-cols-4 gap-2">
+                        <!-- Low -->
+                        <button type="button" onclick="selectSeverity('Low')" id="sev-low" class="px-2 py-3 rounded-xl border border-outline bg-white font-bold text-xs text-slate-body text-center hover:bg-slate-50 transition-all flex flex-col items-center justify-center gap-1 active:scale-95">
+                            <span class="w-3.5 h-3.5 rounded-full bg-green-500 border-2 border-white shadow-sm"></span>
+                            Low
+                        </button>
+                        <!-- Medium (Default) -->
+                        <button type="button" onclick="selectSeverity('Medium')" id="sev-medium" class="px-2 py-3 rounded-xl border-2 border-primary bg-primary/5 font-bold text-xs text-primary text-center transition-all flex flex-col items-center justify-center gap-1 active:scale-95">
+                            <span class="w-3.5 h-3.5 rounded-full bg-amber-500 border-2 border-white shadow-sm animate-pulse"></span>
+                            Medium
+                        </button>
+                        <!-- High -->
+                        <button type="button" onclick="selectSeverity('High')" id="sev-high" class="px-2 py-3 rounded-xl border border-outline bg-white font-bold text-xs text-slate-body text-center hover:bg-slate-50 transition-all flex flex-col items-center justify-center gap-1 active:scale-95">
+                            <span class="w-3.5 h-3.5 rounded-full bg-orange-500 border-2 border-white shadow-sm"></span>
+                            High
+                        </button>
+                        <!-- Critical -->
+                        <button type="button" onclick="selectSeverity('Critical')" id="sev-critical" class="px-2 py-3 rounded-xl border border-outline bg-white font-bold text-xs text-slate-body text-center hover:bg-slate-50 transition-all flex flex-col items-center justify-center gap-1 active:scale-95">
+                            <span class="w-3.5 h-3.5 rounded-full bg-rose-600 border-2 border-white shadow-sm"></span>
+                            Critical
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Issue Title (AI pre-filled, editable) -->
+            <div class="space-y-3">
+                <label class="block text-xs font-bold text-slate-heading uppercase tracking-wider">Issue Title</label>
+                <input type="text" id="issue-title" placeholder="e.g. Large pothole on Main Street near bus stop" class="w-full rounded-xl border border-outline px-4 py-3.5 text-sm font-semibold text-slate-heading focus:border-primary focus:ring-1 focus:ring-primary transition-all" />
+            </div>
+
+            <!-- Description (minimal input for accessibility) -->
+            <div class="space-y-3">
+                <label class="block text-xs font-bold text-slate-heading uppercase tracking-wider">Extra details (Optional)</label>
+                <textarea id="issue-description" rows="3" placeholder="Provide any extra details or landmark directions..." class="w-full rounded-xl border border-outline px-4 py-3 text-sm text-slate-heading focus:border-primary focus:ring-1 focus:ring-primary transition-all"></textarea>
+            </div>
+
+            <!-- Submit Panel -->
+            <div class="pt-4 flex flex-col sm:flex-row gap-4 items-center justify-end">
+                <a href="index.html" class="w-full sm:w-auto text-center border border-outline bg-white text-slate-heading px-8 py-4 rounded-full font-bold text-base hover:bg-slate-50 active:scale-95 transition-all">
+                    Cancel
+                </a>
+                <button id="submit-report-btn" type="button" class="w-full sm:w-auto bg-primary text-on-primary px-10 py-4.5 rounded-full font-extrabold text-base hover:opacity-95 active:scale-95 shadow-lg shadow-primary/20 hover:shadow-xl transition-all flex items-center justify-center gap-2 group">
+                    Submit Issue Report
+                    <span class="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">arrow_forward</span>
+                </button>
+            </div>
+            
+        </div>
+        
+    </main>
+
+    <!-- PROCESSING OVERLAY MODAL -->
+    <div id="processing-modal" class="fixed inset-0 z-50 overflow-y-auto hidden flex items-center justify-center p-4">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-md transition-opacity"></div>
+        <div class="relative bg-white rounded-[32px] p-8 text-center max-w-sm w-full border border-outline shadow-2xl z-10 flex flex-col items-center justify-center gap-5">
+            <div class="relative w-16 h-16 flex items-center justify-center">
+                <div class="w-16 h-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
+                <span class="material-symbols-outlined text-primary text-2xl absolute animate-pulse">psychology</span>
+            </div>
+            <div>
+                <h4 class="font-extrabold text-slate-heading text-lg">Routing to Municipality</h4>
+                <p class="text-slate-body text-xs mt-1.5 leading-relaxed">Uploading logs, categorizing coordinates and registering in ward ledger...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOW CONFIDENCE CONFIRMATION MODAL -->
+    <div id="low-confidence-modal" class="fixed inset-0 z-[60] hidden flex items-center justify-center p-4">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-md"></div>
+        <div class="relative bg-white rounded-[28px] p-8 max-w-sm w-full border border-outline shadow-2xl z-10 flex flex-col gap-5 text-center">
+            <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+                <span class="material-symbols-outlined text-3xl">help_outline</span>
+            </div>
+            <div>
+                <h4 class="font-extrabold text-slate-heading text-lg">Confirm Category</h4>
+                <p class="text-slate-body text-sm mt-2 leading-relaxed">AI confidence is below 60% for this image. The AI suggested:</p>
+                <div class="mt-3 bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm font-bold text-amber-900" id="low-conf-ai-suggestion">Roads / Pothole</div>
+                <p class="text-slate-body/70 text-xs mt-3">Is this category correct, or would you like to change it?</p>
+            </div>
+            <div class="flex gap-3">
+                <button id="low-conf-change" class="flex-1 border border-outline bg-white text-slate-heading px-4 py-3 rounded-full font-bold text-sm hover:bg-slate-50 active:scale-95 transition-all">
+                    Change Category
+                </button>
+                <button id="low-conf-confirm" class="flex-1 bg-primary text-white px-4 py-3 rounded-full font-bold text-sm hover:opacity-95 active:scale-95 shadow-md shadow-primary/20 transition-all">
+                    Confirm & Submit
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- DUPLICATE REPORT FOUND MODAL -->
+    <div id="duplicate-modal" class="fixed inset-0 z-[70] hidden flex items-center justify-center p-4">
+        <div class="fixed inset-0 bg-slate-900/70 backdrop-blur-md"></div>
+        <div class="relative bg-white rounded-[28px] max-w-md w-full border border-outline shadow-2xl z-10 overflow-hidden flex flex-col">
+
+            <!-- Modal Header -->
+            <div class="bg-gradient-to-r from-amber-500 to-orange-500 p-6 text-white text-center">
+                <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center mx-auto mb-3">
+                    <span class="material-symbols-outlined text-2xl">content_copy</span>
+                </div>
+                <h4 class="font-extrabold text-lg">Possible Duplicate Found</h4>
+                <p class="text-white/80 text-xs mt-1">A similar report already exists nearby</p>
+            </div>
+
+            <!-- Existing Report Preview -->
+            <div class="p-5 space-y-4">
+                <p class="text-xs font-bold text-slate-body/60 uppercase tracking-wider">Existing Report</p>
+
+                <div id="dup-report-card" class="rounded-2xl border border-outline overflow-hidden bg-slate-50">
+                    <img id="dup-img" src="" alt="Existing report" class="w-full h-36 object-cover" onerror="this.src='https://images.unsplash.com/photo-1584467541268-b040f83be3fd?q=80&w=400&auto=format&fit=crop'">
+                    <div class="p-4 space-y-2">
+                        <h5 id="dup-title" class="font-extrabold text-slate-heading text-sm leading-snug"></h5>
+                        <div class="flex flex-wrap gap-1.5">
+                            <span id="dup-category" class="text-[10px] font-black bg-primary/10 text-primary px-2 py-0.5 rounded-full uppercase"></span>
+                            <span id="dup-severity" class="text-[10px] font-black bg-rose-50 text-rose-600 px-2 py-0.5 rounded-full uppercase"></span>
+                            <span id="dup-status" class="text-[10px] font-black bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full"></span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-slate-body/70 font-semibold pt-1 border-t border-outline/40">
+                            <span class="flex items-center gap-1">
+                                <span class="material-symbols-outlined text-[13px]">thumb_up</span>
+                                <span id="dup-votes">0 votes</span>
+                            </span>
+                            <span class="flex items-center gap-1">
+                                <span class="material-symbols-outlined text-[13px]">location_on</span>
+                                <span id="dup-distance">~0m away</span>
+                            </span>
+                            <span class="flex items-center gap-1">
+                                <span class="material-symbols-outlined text-[13px]">schedule</span>
+                                <span id="dup-age">Just now</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="grid grid-cols-1 gap-3 pt-1">
+                    <button id="btn-join-report" class="w-full bg-primary text-white py-3.5 rounded-full font-extrabold text-sm flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.98] shadow-lg shadow-primary/20 transition-all">
+                        <span class="material-symbols-outlined text-[18px]">group_add</span>
+                        Join Existing Report (+1 Vote)
+                    </button>
+                    <button id="btn-create-new" class="w-full border border-outline bg-white text-slate-heading py-3.5 rounded-full font-bold text-sm flex items-center justify-center gap-2 hover:bg-slate-50 active:scale-[0.98] transition-all">
+                        <span class="material-symbols-outlined text-[18px]">add_circle</span>
+                        Create New Report Anyway
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <script type="module">
+        import { db, storage } from "./firebase.js";
+        import { setupAuthListener } from "./auth.js";
+
+        import { 
+            collection, 
+            doc,
+            setDoc,
+            getDoc,
+            getDocs,
+            query,
+            where,
+            updateDoc,
+            increment,
+            arrayUnion,
+            Timestamp,
+            serverTimestamp 
+        } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { 
+            ref, 
+            uploadBytesResumable, 
+            getDownloadURL 
+        } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
+
+        // DOM Elements
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const uploadPrompt = document.getElementById('upload-prompt');
+        const previewContainer = document.getElementById('preview-container');
+        const imagePreview = document.getElementById('image-preview');
+        const removeImageBtn = document.getElementById('remove-image-btn');
+        const scanningOverlay = document.getElementById('scanning-overlay');
+        const aiBadge = document.getElementById('ai-badge');
+        
+        const cameraToggleBtn = document.getElementById('camera-toggle-btn');
+        const cameraBox = document.getElementById('camera-box');
+        const cameraStream = document.getElementById('camera-stream');
+        const cameraSnapBtn = document.getElementById('camera-snap-btn');
+        const cameraCloseBtn = document.getElementById('camera-close-btn');
+        const cameraCanvas = document.getElementById('camera-canvas');
+        
+        const voiceRecordBtn = document.getElementById('voice-record-btn');
+        const voicePlayBtn = document.getElementById('voice-play-btn');
+        const voiceDeleteBtn = document.getElementById('voice-delete-btn');
+        const playbackBox = document.getElementById('audio-playback-box');
+        const voiceVisualizer = document.getElementById('voice-visualizer');
+        const recordingTimer = document.getElementById('recording-timer');
+        const voiceHint = document.getElementById('voice-hint');
+        const voiceTitle = document.getElementById('voice-title');
+        const voiceIconBox = document.getElementById('voice-icon-box');
+        
+        const locationText = document.getElementById('location-text');
+        const locationCoords = document.getElementById('location-coords');
+        const locationDetectBtn = document.getElementById('location-detect-btn');
+        const mapPin = document.getElementById('map-pin');
+        
+        const issueCategory = document.getElementById('issue-category');
+        const issueTitle = document.getElementById('issue-title');
+        const issueDescription = document.getElementById('issue-description');
+        const issueSeverity = document.getElementById('issue-severity');
+        const submitReportBtn = document.getElementById('submit-report-btn');
+        const processingModal = document.getElementById('processing-modal');
+        const aiResultCard = document.getElementById('ai-result-card');
+        const aiConfidenceBadge = document.getElementById('ai-confidence-badge');
+        const aiConfidenceText = document.getElementById('ai-confidence-text');
+        const aiLowConfWarn = document.getElementById('ai-low-confidence-warning');
+        const lowConfModal = document.getElementById('low-confidence-modal');
+        const lowConfSuggestion = document.getElementById('low-conf-ai-suggestion');
+        const duplicateModal = document.getElementById('duplicate-modal');
+
+        // Gemini Vision API
+        const GEMINI_API_KEY = "AIzaSyAPB07LSZ7bVihyEDXInmm9UrWP8_JPye0";
+        const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`;
+
+        let cameraActiveStream = null;
+        let isRecordingAudio = false;
+        let audioRecorder = null;
+        let audioChunks = [];
+        let audioBlob = null;
+        let audioUrl = null;
+        let audioPlaybackElement = null;
+        let recordingSeconds = 0;
+        let timerInterval = null;
+        
+        let hasSelectedImage = false;
+        let reportedCoords = { lat: 19.076, lng: 72.877 };
+        let detectedAddress = "";
+        let currentUser = null;
+        let aiResult = null;         // Stores Gemini analysis result
+        let pendingSubmit = false;   // Used for low-confidence flow
+        let foundDuplicate = null;   // Stores matched duplicate report
+        let skipDuplicateCheck = false; // Set true when user chooses Create New
+
+        // Global Map Picker variables
+        let pickerMap = null;
+        let pickerMarker = null;
+
+        // Verify Authentication & Initialize Picker Map
+        setupAuthListener((user) => {
+            if (!user) {
+                alert("You must be logged in to report a civic issue. Redirecting to home...");
+                window.location.href = "index.html";
+            } else {
+                currentUser = user;
+                // Load Picker Map after Google Maps API is loaded
+                initPickerMap();
+            }
+        });
+
+        // Initialize Google Maps Picker Map
+        function initPickerMap() {
+            const defaultPos = { lat: 19.076, lng: 72.877 };
+            
+            pickerMap = new google.maps.Map(document.getElementById('location-map'), {
+                zoom: 14,
+                center: defaultPos,
+                styles: [
+                    {
+                        "featureType": "all",
+                        "elementType": "labels.text.fill",
+                        "stylers": [{"saturation": 36}, {"color": "#333333"}, {"lightness": 40}]
+                    },
+                    {
+                        "featureType": "all",
+                        "elementType": "labels.text.stroke",
+                        "stylers": [{"visibility": "on"}, {"color": "#ffffff"}, {"lightness": 16}]
+                    },
+                    {
+                        "featureType": "all",
+                        "elementType": "labels.icon",
+                        "stylers": [{"visibility": "off"}]
+                    }
+                ],
+                mapTypeControl: false,
+                streetViewControl: false,
+                fullscreenControl: false
+            });
+
+            pickerMarker = new google.maps.Marker({
+                position: defaultPos,
+                map: pickerMap,
+                draggable: true,
+                title: "Drag to set issue location"
+            });
+
+            // Map click listener to pick coordinates
+            pickerMap.addListener('click', (event) => {
+                const pos = { lat: event.latLng.lat(), lng: event.latLng.lng() };
+                updateReportLocation(pos.lat, pos.lng);
+            });
+
+            // Marker drag listener
+            pickerMarker.addListener('dragend', () => {
+                const pos = pickerMarker.getPosition();
+                updateReportLocation(pos.lat(), pos.lng());
+            });
+
+            // Check if redirected with URL coordinates (Requirement 8)
+            const urlParams = new URLSearchParams(window.location.search);
+            const urlLat = parseFloat(urlParams.get('lat'));
+            const urlLng = parseFloat(urlParams.get('lng'));
+            const urlAddress = urlParams.get('address');
+
+            if (!isNaN(urlLat) && !isNaN(urlLng)) {
+                updateReportLocation(urlLat, urlLng, urlAddress);
+            }
+        }
+
+        // Update selected coordinates & geocode address
+        function updateReportLocation(lat, lng, optAddress) {
+            reportedCoords = { lat, lng };
+            locationCoords.innerText = `Latitude: ${lat.toFixed(6)}, Longitude: ${lng.toFixed(6)}`;
+            
+            const latLng = new google.maps.LatLng(lat, lng);
+            if (pickerMap) pickerMap.setCenter(latLng);
+            if (pickerMarker) pickerMarker.setPosition(latLng);
+
+            if (optAddress) {
+                detectedAddress = optAddress;
+                locationText.innerText = `📍 ${optAddress}`;
+            } else {
+                locationText.innerText = "🔍 Fetching Address...";
+                const geocoder = new google.maps.Geocoder();
+                geocoder.geocode({ location: { lat, lng } }, (results, status) => {
+                    if (status === "OK" && results[0]) {
+                        detectedAddress = results[0].formatted_address;
+                        locationText.innerText = `📍 ${detectedAddress}`;
+                    } else {
+                        detectedAddress = "Selected Location";
+                        locationText.innerText = `📍 ${detectedAddress}`;
+                    }
+                });
+            }
+        }
+
+        // Severity selection mapping
+        window.selectSeverity = (level) => {
+            issueSeverity.value = level;
+            const classes = ['Low', 'Medium', 'High', 'Critical'];
+            classes.forEach(c => {
+                const btn = document.getElementById(`sev-${c.toLowerCase()}`);
+                const dot = btn.querySelector('span');
+                if (c === level) {
+                    btn.className = `px-2 py-3 rounded-xl border-2 border-primary bg-primary/5 font-bold text-xs text-primary text-center transition-all flex flex-col items-center justify-center gap-1 active:scale-95`;
+                    dot.className = `w-3.5 h-3.5 rounded-full ${c === 'Low' ? 'bg-green-500' : (c === 'Medium' ? 'bg-amber-500 animate-pulse' : (c === 'High' ? 'bg-orange-500 animate-bounce' : 'bg-rose-600 animate-ping'))} border-2 border-white shadow-sm`;
+                } else {
+                    btn.className = `px-2 py-3 rounded-xl border border-outline bg-white font-bold text-xs text-slate-body text-center hover:bg-slate-50 transition-all flex flex-col items-center justify-center gap-1 active:scale-95`;
+                    dot.className = `w-3.5 h-3.5 rounded-full ${c === 'Low' ? 'bg-green-500' : (c === 'Medium' ? 'bg-amber-500' : (c === 'High' ? 'bg-orange-500' : 'bg-rose-600'))} border-2 border-white shadow-sm`;
+                }
+            });
+        };
+
+        // Geolocation Auto-Detection
+        locationDetectBtn.addEventListener('click', () => {
+            locationText.innerText = "🔍 Detecting Location Coordinates...";
+            locationCoords.innerText = "Requesting device GPS sensors...";
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition((position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    updateReportLocation(lat, lng);
+                }, (error) => {
+                    console.warn("GPS failed. Falling back to default simulated location.");
+                    updateReportLocation(19.082512, 72.884128, "415 Hillcrest Lane, Sector 9");
+                });
+            } else {
+                locationText.innerText = "📍 Location access not supported.";
+            }
+        });
+
+
+        // Drag & Drop
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-primary/50', 'bg-slate-50/50');
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-primary/50', 'bg-slate-50/50');
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-primary/50', 'bg-slate-50/50');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleUploadedFile(files[0]);
+            }
+        });
+        dropZone.addEventListener('click', (e) => {
+            if (e.target.closest('#remove-image-btn')) return;
+            if (hasSelectedImage) return;
+            fileInput.click();
+        });
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleUploadedFile(e.target.files[0]);
+            }
+        });
+        removeImageBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            imagePreview.src = "#";
+            previewContainer.classList.add('hidden');
+            uploadPrompt.classList.remove('hidden');
+            aiBadge.classList.add('hidden');
+            aiResultCard.classList.add('hidden');
+            hasSelectedImage = false;
+            aiResult = null;
+            fileInput.value = "";
+        });
+
+        // ============================================================
+        // GEMINI VISION ANALYSIS
+        // ============================================================
+        async function analyzeImageWithGemini(base64Data, mimeType) {
+            const prompt = `You are an AI assistant for a civic issue reporting system. Analyze this image and return ONLY a valid JSON object with no markdown, no backticks, no explanation.
+
+Return exactly this JSON structure:
+{
+  "category": "roads" | "sanitation" | "water" | "utility" | "other",
+  "severity": "Low" | "Medium" | "High" | "Critical",
+  "title": "<concise 6-10 word title describing the issue>",
+  "description": "<2-3 sentence description of what you see and why it needs attention>",
+  "confidence": <integer 0-100>
+}
+
+Categories:
+- roads: Potholes, road damage, broken pavements, road debris
+- sanitation: Garbage dumping, overflowing bins, waste piles, littering
+- water: Water leaks, pipe bursts, waterlogging, drainage issues
+- utility: Broken street lights, downed power lines, electrical hazards
+- other: Any other civic infrastructure issue
+
+Be concise and accurate. Respond ONLY with the JSON.`;
+
+            const body = {
+                contents: [{
+                    parts: [
+                        { text: prompt },
+                        { inline_data: { mime_type: mimeType, data: base64Data } }
+                    ]
+                }],
+                generationConfig: { temperature: 0.1, maxOutputTokens: 300 }
+            };
+
+            const response = await fetch(GEMINI_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+
+            if (!response.ok) {
+                const errData = await response.json();
+                throw new Error(errData.error?.message || 'Gemini API error');
+            }
+
+            const data = await response.json();
+            let raw = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '{}';
+            // Strip markdown code fences if present
+            raw = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```\s*$/i, '').trim();
+            return JSON.parse(raw);
+        }
+
+        function renderAiResult(result) {
+            const confidence = result.confidence || 0;
+
+            // Show result card
+            aiResultCard.classList.remove('hidden');
+
+            // Populate display fields
+            document.getElementById('ai-title-display').innerText = result.title || '—';
+            document.getElementById('ai-category-display').innerText = (result.category || '—').toUpperCase();
+            document.getElementById('ai-severity-display').innerText = result.severity || '—';
+            document.getElementById('ai-desc-display').innerText = result.description || '—';
+
+            // Confidence badge color
+            let badgeClass = '';
+            if (confidence >= 80) {
+                badgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+            } else if (confidence >= 60) {
+                badgeClass = 'bg-amber-50 text-amber-700 border border-amber-200';
+            } else {
+                badgeClass = 'bg-rose-50 text-rose-700 border border-rose-200';
+            }
+            aiConfidenceBadge.className = `flex items-center gap-1.5 px-3 py-1.5 rounded-full font-black text-xs ${badgeClass}`;
+            aiConfidenceText.innerText = `${confidence}% Confidence`;
+
+            // Low confidence warning
+            if (confidence < 60) {
+                aiLowConfWarn.classList.remove('hidden');
+                aiLowConfWarn.classList.add('flex');
+            } else {
+                aiLowConfWarn.classList.add('hidden');
+                aiLowConfWarn.classList.remove('flex');
+            }
+
+            // Pre-fill editable fields
+            issueTitle.value = result.title || '';
+            issueCategory.value = result.category || 'roads';
+            if (!issueDescription.value || issueDescription.value.startsWith('AI Suggestion:')) {
+                issueDescription.value = result.description || '';
+            }
+            window.selectSeverity(result.severity || 'Medium');
+        }
+
+        function handleUploadedFile(file) {
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                imagePreview.src = e.target.result;
+                uploadPrompt.classList.add('hidden');
+                previewContainer.classList.remove('hidden');
+                hasSelectedImage = true;
+                aiResult = null;
+
+                // Show scanning overlay
+                scanningOverlay.classList.remove('hidden');
+                aiBadge.classList.add('hidden');
+                aiResultCard.classList.add('hidden');
+
+                try {
+                    // Convert to base64
+                    const base64 = e.target.result.split(',')[1];
+                    const mimeType = file.type || 'image/jpeg';
+
+                    aiResult = await analyzeImageWithGemini(base64, mimeType);
+                    scanningOverlay.classList.add('hidden');
+                    aiBadge.classList.remove('hidden');
+                    renderAiResult(aiResult);
+                } catch (err) {
+                    console.error('Gemini analysis failed:', err);
+                    scanningOverlay.classList.add('hidden');
+                    aiBadge.classList.remove('hidden');
+                    // Fallback: filename-based
+                    const nameLower = file.name.toLowerCase();
+                    let suggested = 'roads';
+                    if (nameLower.includes('trash') || nameLower.includes('garbage') || nameLower.includes('waste')) suggested = 'sanitation';
+                    else if (nameLower.includes('water') || nameLower.includes('leak') || nameLower.includes('pipe')) suggested = 'water';
+                    else if (nameLower.includes('light') || nameLower.includes('lamp') || nameLower.includes('bulb')) suggested = 'utility';
+                    aiResult = { category: suggested, severity: 'Medium', title: '', description: '', confidence: 0, error: err.message };
+                    issueCategory.value = suggested;
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Camera snap also calls Gemini
+        async function analyzeCanvasSnapshot(dataUrl) {
+            scanningOverlay.classList.remove('hidden');
+            aiBadge.classList.add('hidden');
+            aiResultCard.classList.add('hidden');
+            aiResult = null;
+            try {
+                const base64 = dataUrl.split(',')[1];
+                aiResult = await analyzeImageWithGemini(base64, 'image/png');
+                scanningOverlay.classList.add('hidden');
+                aiBadge.classList.remove('hidden');
+                renderAiResult(aiResult);
+            } catch (err) {
+                console.error('Gemini camera analysis failed:', err);
+                scanningOverlay.classList.add('hidden');
+                aiBadge.classList.remove('hidden');
+                aiResult = { category: 'roads', severity: 'Medium', title: 'Road Hazard Detected', description: 'AI camera snapshot classified as a potential road hazard.', confidence: 0, error: err.message };
+                issueCategory.value = 'roads';
+            }
+        }
+
+        // Low confidence modal handlers
+        document.getElementById('low-conf-change').addEventListener('click', () => {
+            lowConfModal.classList.add('hidden');
+            pendingSubmit = false;
+            // Scroll to category to let user change it
+            document.getElementById('issue-category').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+        document.getElementById('low-conf-confirm').addEventListener('click', () => {
+            lowConfModal.classList.add('hidden');
+            pendingSubmit = false;
+            doSubmit();
+        });
+
+
+        // Camera Activation
+        cameraToggleBtn.addEventListener('click', async () => {
+            if (cameraBox.classList.contains('hidden')) {
+                try {
+                    cameraToggleBtn.innerText = "Initializing...";
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+                    cameraActiveStream = stream;
+                    cameraStream.srcObject = stream;
+                    cameraBox.classList.remove('hidden');
+                    cameraToggleBtn.classList.add('hidden');
+                } catch (err) {
+                    cameraBox.classList.remove('hidden');
+                    cameraToggleBtn.classList.add('hidden');
+                    let ctx = cameraCanvas.getContext('2d');
+                    cameraCanvas.width = 400;
+                    cameraCanvas.height = 300;
+                    ctx.fillStyle = "#1E293B";
+                    ctx.fillRect(0, 0, 400, 300);
+                    ctx.fillStyle = "#FFFFFF";
+                    ctx.font = "bold 16px Inter";
+                    ctx.fillText("📷 Simulating Camera Viewport", 85, 130);
+                    ctx.font = "11px Inter";
+                    ctx.fillStyle = "#94A3B8";
+                    ctx.fillText("Demo mode: Click Capture Photo to simulate snapshot", 55, 160);
+                } finally {
+                    cameraToggleBtn.innerHTML = `<span class="material-symbols-outlined text-[18px]">photo_camera</span> Use Camera`;
+                }
+            }
+        });
+
+        cameraCloseBtn.addEventListener('click', () => {
+            closeCameraStream();
+        });
+
+        cameraSnapBtn.addEventListener('click', async () => {
+            let dataUrl;
+            if (cameraActiveStream) {
+                cameraCanvas.width = cameraStream.videoWidth;
+                cameraCanvas.height = cameraStream.videoHeight;
+                const ctx = cameraCanvas.getContext('2d');
+                ctx.translate(cameraCanvas.width, 0);
+                ctx.scale(-1, 1);
+                ctx.drawImage(cameraStream, 0, 0, cameraCanvas.width, cameraCanvas.height);
+                dataUrl = cameraCanvas.toDataURL('image/png');
+            } else {
+                dataUrl = "https://images.unsplash.com/photo-1515162305285-0293e4767cc2?q=80&w=600&auto=format&fit=crop";
+            }
+            imagePreview.src = dataUrl;
+            uploadPrompt.classList.add('hidden');
+            previewContainer.classList.remove('hidden');
+            hasSelectedImage = true;
+            closeCameraStream();
+
+            if (dataUrl.startsWith('data:')) {
+                await analyzeCanvasSnapshot(dataUrl);
+            } else {
+                scanningOverlay.classList.remove('hidden');
+                setTimeout(() => {
+                    scanningOverlay.classList.add('hidden');
+                    aiBadge.classList.remove('hidden');
+                    aiResult = { category: 'roads', severity: 'Medium', title: 'Road Pothole Detected', description: 'AI camera snapshot classified as a potential pothole / road hazard.', confidence: 78 };
+                    renderAiResult(aiResult);
+                }, 1500);
+            }
+        });
+
+        function closeCameraStream() {
+            if (cameraActiveStream) {
+                cameraActiveStream.getTracks().forEach(track => track.stop());
+                cameraActiveStream = null;
+            }
+            cameraBox.classList.add('hidden');
+            cameraToggleBtn.classList.remove('hidden');
+        }
+
+        // Voice Recorder Logic
+        voiceRecordBtn.addEventListener('click', async () => {
+            if (!isRecordingAudio) {
+                try {
+                    audioChunks = [];
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    audioRecorder = new MediaRecorder(stream);
+                    audioRecorder.ondataavailable = (event) => { audioChunks.push(event.data); };
+                    audioRecorder.onstop = () => {
+                        audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                        audioUrl = URL.createObjectURL(audioBlob);
+                        audioPlaybackElement = new Audio(audioUrl);
+                    };
+                    audioRecorder.start();
+                    startVoiceRecordingUI();
+                } catch (err) {
+                    console.log("No mic access, using simulated audio recording");
+                    startVoiceRecordingUI();
+                }
+            } else {
+                stopVoiceRecordingUI();
+            }
+        });
+
+        function startVoiceRecordingUI() {
+            isRecordingAudio = true;
+            voiceRecordBtn.className = "flex-1 sm:flex-none bg-slate-900 text-white hover:bg-slate-800 px-5 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition-all";
+            document.getElementById('record-btn-text').innerText = "Stop Record";
+            voiceVisualizer.classList.remove('hidden');
+            playbackBox.classList.add('hidden');
+            recordingSeconds = 0;
+            recordingTimer.innerText = "0:00 Recording...";
+            timerInterval = setInterval(() => {
+                recordingSeconds++;
+                const mins = Math.floor(recordingSeconds / 60);
+                const secs = recordingSeconds % 60;
+                recordingTimer.innerText = `${mins}:${secs < 10 ? '0' : ''}${secs} Recording...`;
+            }, 1000);
+        }
+
+        function stopVoiceRecordingUI() {
+            isRecordingAudio = false;
+            clearInterval(timerInterval);
+            voiceVisualizer.classList.add('hidden');
+            voiceRecordBtn.className = "flex-1 sm:flex-none bg-rose-600 text-white hover:bg-rose-700 px-5 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition-all";
+            document.getElementById('record-btn-text').innerText = "Re-record";
+            if (audioRecorder && audioRecorder.state !== 'inactive') {
+                audioRecorder.stop();
+                audioRecorder.stream.getTracks().forEach(track => track.stop());
+            } else {
+                audioUrl = "#";
+            }
+            playbackBox.classList.remove('hidden');
+            voiceTitle.innerText = "Voice Memo Recorded";
+            voiceHint.innerText = `Duration: ${Math.floor(recordingSeconds / 60)}:${recordingSeconds % 60 < 10 ? '0' : ''}${recordingSeconds % 60}`;
+            voiceIconBox.className = "w-12 h-12 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center flex-shrink-0";
+        }
+
+        voicePlayBtn.addEventListener('click', () => {
+            if (audioUrl === "#" || !audioPlaybackElement) {
+                voicePlayBtn.innerHTML = `<span class="material-symbols-outlined">pause</span>`;
+                setTimeout(() => { voicePlayBtn.innerHTML = `<span class="material-symbols-outlined">play_arrow</span>`; }, 2000);
+            } else {
+                if (audioPlaybackElement.paused) {
+                    audioPlaybackElement.play();
+                    voicePlayBtn.innerHTML = `<span class="material-symbols-outlined">pause</span>`;
+                    audioPlaybackElement.onended = () => { voicePlayBtn.innerHTML = `<span class="material-symbols-outlined">play_arrow</span>`; };
+                } else {
+                    audioPlaybackElement.pause();
+                    voicePlayBtn.innerHTML = `<span class="material-symbols-outlined">play_arrow</span>`;
+                }
+            }
+        });
+
+        voiceDeleteBtn.addEventListener('click', () => {
+            audioUrl = null;
+            audioBlob = null;
+            audioPlaybackElement = null;
+            playbackBox.classList.add('hidden');
+            document.getElementById('record-btn-text').innerText = "Record";
+            voiceTitle.innerText = "Record Voice Explanation";
+            voiceHint.innerText = "Explain the issue verbally in any language. Easy for hands-free!";
+            voiceIconBox.className = "w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center justify-center flex-shrink-0";
+        });
+
+        // ============================================================
+        // DUPLICATE DETECTION
+        // ============================================================
+
+        /** Haversine formula — returns distance in metres between two lat/lng points */
+        function haversineDistance(lat1, lng1, lat2, lng2) {
+            const R = 6371000; // Earth radius in metres
+            const toRad = deg => deg * Math.PI / 180;
+            const dLat = toRad(lat2 - lat1);
+            const dLng = toRad(lng2 - lng1);
+            const a = Math.sin(dLat / 2) ** 2 +
+                      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        /** Format seconds into "X days ago" / "X hours ago" etc */
+        function timeAgo(date) {
+            const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
+            if (seconds < 60) return 'Just now';
+            if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+            if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+            return `${Math.floor(seconds / 86400)}d ago`;
+        }
+
+        /**
+         * Queries Firestore for reports with the same category created in last 7 days.
+         * Filters client-side for those within 50 metres.
+         * Returns the closest match or null.
+         */
+        async function checkForDuplicates(category, lat, lng) {
+            const sevenDaysAgo = Timestamp.fromDate(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000));
+            const q = query(
+                collection(db, 'reports'),
+                where('category', '==', category),
+                where('createdAt', '>=', sevenDaysAgo)
+            );
+            const snapshot = await getDocs(q);
+
+            let closest = null;
+            let closestDist = Infinity;
+
+            snapshot.forEach(docSnap => {
+                const data = docSnap.data();
+                // Use latitude/longitude or lat/lng aliases
+                const rLat = data.latitude ?? data.lat;
+                const rLng = data.longitude ?? data.lng;
+                if (rLat == null || rLng == null) return;
+
+                const dist = haversineDistance(lat, lng, rLat, rLng);
+                if (dist <= 50 && dist < closestDist) {
+                    closestDist = dist;
+                    closest = { id: docSnap.id, dist: Math.round(dist), ...data };
+                }
+            });
+
+            return closest;
+        }
+
+        /** Populate and show the duplicate modal */
+        function showDuplicateModal(report) {
+            document.getElementById('dup-img').src = report.imageURL || report.image || '';
+            document.getElementById('dup-title').innerText = report.title || 'Civic Issue';
+            document.getElementById('dup-category').innerText = report.category || '';
+            document.getElementById('dup-severity').innerText = report.severity || '';
+            document.getElementById('dup-status').innerText = report.status || 'Pending';
+            document.getElementById('dup-votes').innerText = `${report.votes ?? 0} votes`;
+            document.getElementById('dup-distance').innerText = `~${report.dist}m away`;
+
+            const createdDate = report.createdAt?.toDate ? report.createdAt.toDate() : new Date(report.createdAt || Date.now());
+            document.getElementById('dup-age').innerText = timeAgo(createdDate);
+
+            duplicateModal.classList.remove('hidden');
+        }
+
+        // Join Existing Report — increment votes, add to votedUsers, save notification
+        document.getElementById('btn-join-report').addEventListener('click', async () => {
+            if (!foundDuplicate || !currentUser) return;
+            const btn = document.getElementById('btn-join-report');
+            btn.disabled = true;
+            btn.innerHTML = `<span class="material-symbols-outlined text-[18px] animate-spin">progress_activity</span> Joining...`;
+
+            try {
+                const reportRef = doc(db, 'reports', foundDuplicate.id);
+                await updateDoc(reportRef, {
+                    votes: increment(1),
+                    votedUsers: arrayUnion(currentUser.uid),
+                    updatedAt: serverTimestamp()
+                });
+
+                // Save notification
+                const notifRef = doc(collection(db, 'notifications'));
+                await setDoc(notifRef, {
+                    userUid: currentUser.uid,
+                    text: `You joined an existing report <b>#CS-${foundDuplicate.id.slice(0, 4).toUpperCase()}</b> and added your vote.`,
+                    icon: 'group_add',
+                    color: 'text-primary bg-primary/10',
+                    unread: true,
+                    createdAt: serverTimestamp()
+                });
+
+                duplicateModal.classList.add('hidden');
+                confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: ['#2D6A4F', '#52B788', '#40916C'] });
+                setTimeout(() => { window.location.href = 'citizen.html'; }, 1000);
+            } catch (err) {
+                btn.disabled = false;
+                btn.innerHTML = `<span class="material-symbols-outlined text-[18px]">group_add</span> Join Existing Report (+1 Vote)`;
+                alert('Failed to join report: ' + err.message);
+            }
+        });
+
+        // Create New Report Anyway — bypass duplicate check
+        document.getElementById('btn-create-new').addEventListener('click', () => {
+            duplicateModal.classList.add('hidden');
+            foundDuplicate = null;
+            skipDuplicateCheck = true;
+            doSubmit();
+        });
+
+        // Compression helper: converts file or dataURL to compressed base64 JPEG dataURL (under 100KB)
+        function compressImage(fileOrDataUrl, maxWidth = 1024, quality = 0.75) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.crossOrigin = "anonymous"; // Enable cross-origin image loading
+                
+                img.onload = () => {
+                    try {
+                        const canvas = document.createElement('canvas');
+                        let width = img.width;
+                        let height = img.height;
+                        
+                        if (width > maxWidth) {
+                            height = Math.round((height * maxWidth) / width);
+                            width = maxWidth;
+                        }
+                        
+                        canvas.width = width;
+                        canvas.height = height;
+                        
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        
+                        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        resolve(dataUrl);
+                    } catch (canvasErr) {
+                        console.warn("Canvas compression failed (possibly cross-origin tainted canvas). Falling back to original:", canvasErr);
+                        resolve(typeof fileOrDataUrl === 'string' ? fileOrDataUrl : '');
+                    }
+                };
+                img.onerror = () => {
+                    resolve(typeof fileOrDataUrl === 'string' ? fileOrDataUrl : '');
+                };
+                
+                if (typeof fileOrDataUrl === 'string') {
+                    img.src = fileOrDataUrl;
+                } else {
+                    const reader = new FileReader();
+                    reader.onload = (e) => { img.src = e.target.result; };
+                    reader.readAsDataURL(fileOrDataUrl);
+                }
+            });
+        }
+
+
+        // Submit button — gated by confidence check THEN duplicate check
+        submitReportBtn.addEventListener('click', async () => {
+            if (!hasSelectedImage) {
+                alert("Please upload a photo or capture an image first for validation.");
+                return;
+            }
+            if (!detectedAddress || !reportedCoords || !reportedCoords.lat || !reportedCoords.lng) {
+                alert("Please detect your location first.");
+                return;
+            }
+            if (!currentUser) {
+                alert("Auth Error: You must be logged in to submit an issue.");
+                return;
+            }
+
+            // Gate 1: Low-confidence check
+            const confidence = aiResult?.confidence ?? 100;
+            if (confidence < 60 && !pendingSubmit) {
+                const catLabel = {
+                    roads: 'Roads / Pothole',
+                    sanitation: 'Sanitation / Waste',
+                    water: 'Water / Pipe Damage',
+                    utility: 'Utility / Street Light',
+                    other: 'Other Infrastructure'
+                };
+                lowConfSuggestion.innerText = catLabel[issueCategory.value] || issueCategory.value;
+                lowConfModal.classList.remove('hidden');
+                return;
+            }
+
+            // Gate 2: Duplicate check (skip if user already chose "Create New")
+            if (!skipDuplicateCheck) {
+                submitReportBtn.disabled = true;
+                submitReportBtn.innerHTML = `
+                    <span class="material-symbols-outlined text-lg animate-spin">manage_search</span>
+                    Checking for duplicates...
+                `;
+                try {
+                    const dup = await checkForDuplicates(
+                        issueCategory.value,
+                        reportedCoords.lat,
+                        reportedCoords.lng
+                    );
+                    submitReportBtn.disabled = false;
+                    submitReportBtn.innerHTML = `
+                        Submit Issue Report
+                        <span class="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">arrow_forward</span>
+                    `;
+                    if (dup) {
+                        foundDuplicate = dup;
+                        showDuplicateModal(dup);
+                        return; // Wait for user's choice in the modal
+                    }
+                } catch (err) {
+                    console.warn('Duplicate check failed, continuing:', err);
+                    submitReportBtn.disabled = false;
+                    submitReportBtn.innerHTML = `
+                        Submit Issue Report
+                        <span class="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">arrow_forward</span>
+                    `;
+                }
+            }
+
+            doSubmit();
+        });
+
+        async function doSubmit() {
+            skipDuplicateCheck = false; // Reset for next use
+            foundDuplicate = null;
+            const category = issueCategory.value;
+            const severity = issueSeverity.value;
+            const description = issueDescription.value;
+            const title = issueTitle.value.trim() || ({
+                roads: 'Road Pothole & Damage',
+                sanitation: 'Waste Dump & Garbage Piles',
+                water: 'Water Leak & Pipeline Break',
+                utility: 'Broken Street Light',
+                other: 'Public Infrastructure Issue'
+            }[category] || 'Civic Infrastructure Defect');
+            const locationString = detectedAddress || 'Detected Neighborhood Lane';
+
+            // Disable button while uploading
+            submitReportBtn.disabled = true;
+            submitReportBtn.innerHTML = `
+                Submitting... 
+                <span class="material-symbols-outlined text-lg animate-spin">progress_activity</span>
+            `;
+            processingModal.classList.remove('hidden');
+
+            try {
+                let imageUrl = "";
+                
+                // Helper for upload with progress
+                const uploadImagePromise = (storageRef, blobOrFile) => {
+                    return new Promise((resolve, reject) => {
+                        const uploadTask = uploadBytesResumable(storageRef, blobOrFile);
+                        uploadTask.on('state_changed', 
+                            (snapshot) => {
+                                const progress = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+                                const statusEl = processingModal.querySelector('p');
+                                if (statusEl) statusEl.innerText = `Uploading image: ${progress}% completed...`;
+                            }, 
+                            reject, 
+                            () => { getDownloadURL(uploadTask.snapshot.ref).then(resolve).catch(reject); }
+                        );
+                    });
+                };
+
+                // Compress image to small JPEG (under 100KB)
+                const statusEl = processingModal.querySelector('p');
+                if (statusEl) statusEl.innerText = "Compressing issue image for instant upload...";
+                
+                let sourceImg = null;
+                if (fileInput.files.length > 0) {
+                    sourceImg = fileInput.files[0];
+                } else if (imagePreview.src.startsWith('data:image')) {
+                    sourceImg = imagePreview.src;
+                } else {
+                    sourceImg = imagePreview.src;
+                }
+
+                let compressedDataUrl = imagePreview.src;
+                if (sourceImg) {
+                    compressedDataUrl = await compressImage(sourceImg);
+                }
+
+                // Try uploading to Storage; fallback to Base64 dataURL on failure/timeout
+                if (compressedDataUrl && compressedDataUrl.startsWith('data:image')) {
+                    try {
+                        const res = await fetch(compressedDataUrl);
+                        const blob = await res.blob();
+                        const storageRef = ref(storage, `reports/${Date.now()}_report.jpg`);
+                        
+                        if (statusEl) statusEl.innerText = "Uploading report image...";
+                        
+                        // Race the upload task against a 3.5 second timeout
+                        const uploadTaskPromise = uploadImagePromise(storageRef, blob);
+                        const timeoutPromise = new Promise((_, reject) => 
+                            setTimeout(() => reject(new Error("Storage upload timeout")), 3500)
+                        );
+                        
+                        imageUrl = await Promise.race([uploadTaskPromise, timeoutPromise]);
+                    } catch (uploadErr) {
+                        console.warn("Storage upload timed out or failed. Falling back to inline compressed base64:", uploadErr);
+                        imageUrl = compressedDataUrl;
+                    }
+                } else {
+                    imageUrl = compressedDataUrl;
+                }
+
+
+                // Upload audio
+                let finalAudioUrl = "";
+                if (audioBlob) {
+                    const audioRef = ref(storage, `audio/${Date.now()}_voice.webm`);
+                    const uploadAudioPromise = (storageRef, blob) => {
+                        return new Promise((resolve, reject) => {
+                            const uploadTask = uploadBytesResumable(storageRef, blob);
+                            uploadTask.on('state_changed', 
+                                (snapshot) => {
+                                    const progress = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+                                    const statusEl = processingModal.querySelector('p');
+                                    if (statusEl) statusEl.innerText = `Uploading voice note: ${progress}% completed...`;
+                                }, 
+                                reject, 
+                                () => { getDownloadURL(uploadTask.snapshot.ref).then(resolve).catch(reject); }
+                            );
+                        });
+                    };
+                    finalAudioUrl = await uploadAudioPromise(audioRef, audioBlob);
+                }
+
+                // Generate unique report ID
+                const reportDocRef = doc(collection(db, "reports"));
+                const reportId = reportDocRef.id;
+
+                // Build AI confidence label
+                const aiConf = aiResult?.confidence ?? 0;
+                const aiCatLabel = `${category.charAt(0).toUpperCase() + category.slice(1)} (Gemini AI - ${aiConf}%)`;
+
+                // Save report to Firestore
+                const newReport = {
+                    reportId: reportId,
+                    title: title,
+                    description: description,
+                    category: category,
+                    severity: severity,
+                    latitude: Number(reportedCoords.lat),
+                    longitude: Number(reportedCoords.lng),
+                    address: locationString,
+                    imageURL: imageUrl,
+                    status: "Pending Verification",
+                    priority: "AI Pending",
+                    votes: 0,
+                    verified: false,
+                    reportedBy: currentUser.uid,
+                    reportedByName: currentUser.name || currentUser.displayName || "Anonymous Citizen",
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+
+                    // AI Analysis Result stored in full
+                    ai_result: aiResult ? {
+                        category: aiResult.category,
+                        severity: aiResult.severity,
+                        title: aiResult.title,
+                        description: aiResult.description,
+                        confidence: aiResult.confidence,
+                        analyzedAt: new Date().toISOString(),
+                        model: 'gemini-2.0-flash'
+                    } : null,
+
+                    // Backward compatibility
+                    id: reportId,
+                    reporterUid: currentUser.uid,
+                    reporterName: currentUser.name || currentUser.displayName || "Anonymous Citizen",
+                    location: locationString,
+                    lat: Number(reportedCoords.lat),
+                    lng: Number(reportedCoords.lng),
+                    image: imageUrl,
+                    audioUrl: finalAudioUrl,
+                    ai_cat: aiCatLabel,
+                    votedUsers: [],
+                    timeline: [
+                        { title: "Reported by citizen", date: "Just now", done: true },
+                        { title: "AI categorized", date: "Just now", done: true },
+                        { title: "Under review by ward engineer", date: "Pending", done: false },
+                        { title: "Repairs dispatched", date: "Pending", done: false },
+                        { title: "Resolved & Verified", date: "Pending", done: false }
+                    ]
+                };
+
+                await setDoc(reportDocRef, newReport);
+
+                // Increment reporter reputation by +10 XP
+                const userRef = doc(db, "users", currentUser.uid);
+                await updateDoc(userRef, {
+                    reputation: increment(10)
+                }).catch(err => console.warn("Failed to award submit points:", err));
+
+                // Save notification
+
+                const notificationDocRef = doc(collection(db, "notifications"));
+                await setDoc(notificationDocRef, {
+                    userUid: currentUser.uid,
+                    text: `Your report <b>#CS-${reportId.slice(0, 4).toUpperCase()}</b> for <b>${title}</b> has been submitted and is under AI review.`,
+                    icon: "check_circle",
+                    color: "text-emerald-600 bg-emerald-50",
+                    unread: true,
+                    createdAt: serverTimestamp()
+                });
+
+                processingModal.classList.add('hidden');
+
+                // Success confetti → redirect
+                confetti({
+                    particleCount: 150,
+                    spread: 80,
+                    origin: { y: 0.6 },
+                    colors: ['#2D6A4F', '#40916C', '#52B788', '#0F172A', '#D8F3DC']
+                });
+                setTimeout(() => { window.location.href = "citizen.html"; }, 1200);
+
+            } catch (err) {
+                processingModal.classList.add('hidden');
+                submitReportBtn.disabled = false;
+                submitReportBtn.innerHTML = `
+                    Submit Issue Report
+                    <span class="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">arrow_forward</span>
+                `;
+                alert("Failed to submit issue report: " + err.message);
+            }
+        }
+
+    </script>
+</body>
+</html>

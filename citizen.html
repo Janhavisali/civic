@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html class="light" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Citizen Dashboard | CivicSense AI</title>
+    
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+
+    <script type="module">
+        import { db } from "./firebase.js";
+        import { loginWithGoogle, logoutUser, setupAuthListener } from "./auth.js";
+        import { 
+            collection, 
+            doc, 
+            query, 
+            where, 
+            orderBy, 
+            onSnapshot, 
+            updateDoc, 
+            increment, 
+            addDoc, 
+            setDoc,
+            getDoc,
+            serverTimestamp,
+            limit,
+            getDocs 
+        } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        let currentUser = null;
+        let originalContentHtml = "";
+
+        // Globally expose authentication handlers
+        window.googleSignIn = async () => {
+            try {
+                await loginWithGoogle();
+            } catch (err) {
+                alert("Login failed: " + err.message);
+            }
+        };
+        window.logout = async () => {
+            try {
+                await logoutUser();
+                window.location.href = "index.html";
+            } catch (err) {
+                alert("Logout failed: " + err.message);
+            }
+        };
+        window.filterHistory = filterHistory;
+        window.verifyTask = verifyTask;
+        window.markAllRead = markAllRead;
+
+        // Keep copy of initial page HTML to render when user signs in
+        window.addEventListener('DOMContentLoaded', () => {
+            originalContentHtml = document.getElementById("profile-content").innerHTML;
+            
+            // Check auth state
+            setupAuthListener((user) => {
+                const navCtas = document.getElementById("nav-action-ctas");
+                if (user) {
+                    currentUser = user;
+                    // Render navigation bar logged-in state
+                    if (navCtas) {
+                        navCtas.innerHTML = `
+                            <a href="citizen.html" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-heading hover:text-accent transition-colors px-3 py-2">
+                                <img src="${user.photoURL || 'https://api.dicebear.com/7.x/bottts/svg?seed=' + user.uid}" class="w-6 h-6 rounded-full border border-outline" alt="${user.name}">
+                                <span>My Profile</span>
+                            </a>
+                            <button onclick="logout()" class="text-sm font-semibold text-rose-600 hover:text-rose-700 transition-colors px-3 py-2">Sign Out</button>
+                            <a href="report.html" class="bg-accent text-on-accent px-5 py-2.5 rounded-full text-sm font-semibold hover:opacity-95 active:scale-95 hover:shadow-lg hover:shadow-accent/20 transition-all">
+                                Report Issue
+                            </a>
+                        `;
+                    }
+                    
+                    // Render profile dashboard
+                    document.getElementById("profile-content").innerHTML = originalContentHtml;
+                    initDashboard(user);
+                } else {
+                    currentUser = null;
+                    if (navCtas) {
+                        navCtas.innerHTML = `
+                            <button onclick="googleSignIn()" class="text-sm font-semibold text-slate-heading hover:text-accent transition-colors px-3 py-2">Sign In</button>
+                            <a href="report.html" class="bg-accent text-on-accent px-5 py-2.5 rounded-full text-sm font-semibold hover:opacity-95 active:scale-95 hover:shadow-lg hover:shadow-accent/20 transition-all">
+                                Report Issue
+                            </a>
+                        `;
+                    }
+                    renderSignInPrompt();
+                }
+            });
+        });
+
+        function renderSignInPrompt() {
+            document.getElementById("profile-content").innerHTML = `
+                <div class="max-w-md mx-auto card p-8 flex flex-col items-center text-center gap-6 mt-12 shadow-xl border border-outline/50 animate-in">
+                    <div class="w-16 h-16 rounded-2xl bg-accent flex items-center justify-center text-white shadow-lg shadow-accent/20">
+                        <span class="material-symbols-outlined text-3xl font-bold">campaign</span>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-extrabold text-slate-heading">Access Citizen Dashboard</h3>
+                        <p class="text-slate-body text-sm mt-2 leading-relaxed">Sign in with Google to access your personalized dashboard, track your contribution points, earn badges, and verify local issues.</p>
+                    </div>
+                    <button onclick="googleSignIn()" class="w-full bg-accent text-on-accent hover:bg-accent-light active:scale-95 transition-all py-3.5 rounded-full font-bold text-sm shadow-md shadow-accent/10 flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12.24 10.285V13.4h6.887c-.648 2.41-2.519 4.114-5.136 4.114-3.552 0-6.45-2.899-6.45-6.45s2.898-6.45 6.45-6.45c1.6 0 3.05.59 4.17 1.568l2.42-2.42C18.66 2.115 15.65 1 12.24 1c-6.075 0-11 4.925-11 11s4.925 11 11 11c6.34 0 10.55-4.46 10.55-10.715 0-.724-.08-1.4-.21-2.095H12.24z"/></svg>
+                        Sign In with Google
+                    </button>
+                </div>
+            `;
+        }
+
+        // Active State variables
+        let activeHistoryFilter = 'all';
+        let userReportsList = [];
+        let userVerificationsList = [];
+        let userCommentsList = [];
+        let allUsersList = [];
+
+        window.readNotification = readNotification;
+
+        function initDashboard(user) {
+            // Listeners handles (for unsubscribe)
+            if (window.activeDashboardUnsubs) {
+                window.activeDashboardUnsubs.forEach(unsub => unsub && unsub());
+            }
+            window.activeDashboardUnsubs = [];
+
+            // 1. Listen to user reports
+            const reportsQuery = query(collection(db, "reports"), where("reporterUid", "==", user.uid));
+            const unsubReports = onSnapshot(reportsQuery, (snapshot) => {
+                userReportsList = [];
+                snapshot.forEach(doc => {
+                    userReportsList.push({ id: doc.id, ...doc.data() });
+                });
+                renderDashboard();
+            }, (err) => console.error("Reports listener error:", err));
+            window.activeDashboardUnsubs.push(unsubReports);
+
+            // 2. Listen to user verifications
+            const verificationsQuery = query(collection(db, "verifications"), where("userUid", "==", user.uid));
+            const unsubVerifications = onSnapshot(verificationsQuery, (snapshot) => {
+                userVerificationsList = [];
+                snapshot.forEach(doc => {
+                    userVerificationsList.push({ id: doc.id, ...doc.data() });
+                });
+                renderDashboard();
+            }, (err) => console.error("Verifications listener error:", err));
+            window.activeDashboardUnsubs.push(unsubVerifications);
+
+            // 3. Listen to user comments
+            const commentsQuery = query(collection(db, "comments"), where("authorUid", "==", user.uid));
+            const unsubComments = onSnapshot(commentsQuery, (snapshot) => {
+                userCommentsList = [];
+                snapshot.forEach(doc => {
+                    userCommentsList.push({ id: doc.id, ...doc.data() });
+                });
+                renderDashboard();
+            }, (err) => console.error("Comments listener error:", err));
+            window.activeDashboardUnsubs.push(unsubComments);
+
+            // 4. Listen to all users (for ranking calculations)
+            const usersQuery = query(collection(db, "users"), orderBy("reputation", "desc"));
+            const unsubUsers = onSnapshot(usersQuery, (snapshot) => {
+                allUsersList = [];
+                snapshot.forEach(doc => {
+                    allUsersList.push({ uid: doc.id, ...doc.data() });
+                });
+                renderDashboard();
+            }, (err) => console.error("Users listener error:", err));
+            window.activeDashboardUnsubs.push(unsubUsers);
+
+            // 5. Listen to notifications
+            const notificationsQuery = query(
+                collection(db, "notifications"), 
+                where("userUid", "==", user.uid)
+            );
+            const unsubNotifications = onSnapshot(notificationsQuery, (snapshot) => {
+                const list = document.getElementById("notifications-list");
+                if (!list) return;
+                list.innerHTML = "";
+
+                let unreadCount = 0;
+                const notifs = [];
+                snapshot.forEach((doc) => {
+                    const n = doc.data();
+                    if (n.unread) unreadCount++;
+                    notifs.push({ id: doc.id, ...n });
+                });
+
+                // Sort notifications client-side by createdAt descending to avoid composite index requirement
+                notifs.sort((a, b) => {
+                    const tA = a.createdAt ? (a.createdAt.toDate ? a.createdAt.toDate().getTime() : new Date(a.createdAt).getTime()) : 0;
+                    const tB = b.createdAt ? (b.createdAt.toDate ? b.createdAt.toDate().getTime() : new Date(b.createdAt).getTime()) : 0;
+                    return tB - tA;
+                });
+
+                // Limit to 10
+                const slicedNotifs = notifs.slice(0, 10);
+
+                slicedNotifs.forEach((n) => {
+                    let dateStr = 'Just now';
+                    if (n.createdAt) {
+                        const date = n.createdAt.toDate ? n.createdAt.toDate() : new Date(n.createdAt);
+                        dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                    }
+
+                    const item = document.createElement("div");
+                    item.className = `flex items-start gap-3 p-3.5 rounded-xl transition-colors animate-in ${n.unread ? 'bg-accent-bg/40 border border-accent/10' : 'hover:bg-slate-50'}`;
+                    item.innerHTML = `
+                        <div class="w-9 h-9 rounded-xl ${n.color || 'text-primary bg-emerald-50'} flex items-center justify-center flex-shrink-0">
+                            <span class="material-symbols-outlined text-lg font-bold">${n.icon || 'notifications'}</span>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs text-slate-heading leading-relaxed font-medium">${n.text}</p>
+                            <span class="text-[10px] text-slate-body/50 font-semibold mt-1 block">${dateStr}</span>
+                        </div>
+                        ${n.unread ? `<span class="w-2.5 h-2.5 rounded-full bg-accent flex-shrink-0 mt-1.5 cursor-pointer" onclick="readNotification('${n.id}')"></span>` : ''}
+                    `;
+                    list.appendChild(item);
+                });
+
+                if (snapshot.empty) {
+                    list.innerHTML = `<div class="py-8 text-center text-sm text-slate-body/40 font-semibold">No notifications yet.</div>`;
+                }
+
+                // Update notification dot in header
+                const redDot = document.querySelector("nav .material-symbols-outlined + span");
+                if (redDot) {
+                    if (unreadCount > 0) {
+                        redDot.classList.remove("hidden");
+                        redDot.innerText = unreadCount;
+                    } else {
+                        redDot.classList.add("hidden");
+                    }
+                }
+
+                // Update notification dot/badge in notifications section header
+                const secBadge = document.querySelector("#profile-content .bg-rose-50.text-rose-600 .absolute");
+                if (secBadge) {
+                    if (unreadCount > 0) {
+                        secBadge.classList.remove("hidden");
+                        secBadge.innerText = unreadCount;
+                    } else {
+                        secBadge.classList.add("hidden");
+                    }
+                }
+            }, (err) => console.error("Notifications listener error:", err));
+            window.activeDashboardUnsubs.push(unsubNotifications);
+
+            // 6. Real-time verification tasks (reports that are pending and NOT reported by this user)
+            const tasksQuery = query(
+                collection(db, "reports"), 
+                where("status", "in", ["pending", "Pending Verification"]),
+                limit(5)
+            );
+            const unsubTasks = onSnapshot(tasksQuery, (snapshot) => {
+                const list = document.getElementById("verification-list");
+                if (!list) return;
+                list.innerHTML = "";
+
+                let index = 0;
+                snapshot.forEach((doc) => {
+                    const report = doc.data();
+                    if (report.reporterUid === user.uid) return; // Skip own reports
+
+                    const item = document.createElement("div");
+                    item.className = "card card-hover p-4 flex flex-col gap-3 animate-in";
+                    item.innerHTML = `
+                        <div class="flex justify-between items-start">
+                            <div class="min-w-0">
+                                <h4 class="text-xs font-bold text-slate-heading leading-snug">${report.title}</h4>
+                                <div class="flex items-center gap-2 mt-1.5 text-[10px] font-semibold text-slate-body/60">
+                                    <span class="flex items-center gap-0.5"><span class="material-symbols-outlined text-[11px]">near_me</span>0.6 km</span>
+                                    <span>·</span>
+                                    <span>Ward 5</span>
+                                    <span>·</span>
+                                    <span class="text-accent">${report.category}</span>
+                                </div>
+                            </div>
+                            <span class="text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg flex-shrink-0">+15 XP</span>
+                        </div>
+                        <button onclick="verifyTask(this, '${doc.id}')" class="w-full bg-accent hover:bg-accent-light text-on-accent text-xs font-bold py-2.5 rounded-xl flex items-center justify-center gap-1.5 active:scale-95 transition-all">
+                            <span class="material-symbols-outlined text-[16px]">verified</span>
+                            Verify Issue
+                        </button>
+                    `;
+                    list.appendChild(item);
+                    index++;
+                });
+
+                if (list.innerHTML === "") {
+                    list.innerHTML = `<div class="py-8 text-center text-sm text-slate-body/40 font-semibold w-full">All clear! No pending verifications nearby.</div>`;
+                }
+            }, (err) => console.error("Tasks listener error:", err));
+            window.activeDashboardUnsubs.push(unsubTasks);
+        }
+
+        function getReputationDetails(xp) {
+            if (xp >= 1500) {
+                return {
+                    level: 5,
+                    name: "City Champion",
+                    class: "text-primary bg-primary/5 border border-primary/20",
+                    icon: "military_tech",
+                    nextXp: 0,
+                    progress: 100,
+                    xpInLevel: xp
+                };
+            }
+            if (xp >= 1000) {
+                return {
+                    level: 4,
+                    name: "Community Hero",
+                    class: "text-emerald-700 bg-emerald-50 border border-emerald-100",
+                    icon: "verified",
+                    nextXp: 1500,
+                    progress: Math.round(((xp - 1000) / 500) * 100),
+                    xpInLevel: xp - 1000
+                };
+            }
+            if (xp >= 500) {
+                return {
+                    level: 3,
+                    name: "Guardian",
+                    class: "text-blue-700 bg-blue-50 border border-blue-100",
+                    icon: "shield",
+                    nextXp: 1000,
+                    progress: Math.round(((xp - 500) / 500) * 100),
+                    xpInLevel: xp - 500
+                };
+            }
+            if (xp >= 200) {
+                return {
+                    level: 2,
+                    name: "Volunteer",
+                    class: "text-amber-700 bg-amber-50 border border-amber-100",
+                    icon: "volunteer_activism",
+                    nextXp: 500,
+                    progress: Math.round(((xp - 200) / 300) * 100),
+                    xpInLevel: xp - 200
+                };
+            }
+            return {
+                level: 1,
+                name: "Citizen",
+                class: "text-slate-600 bg-slate-100 border border-slate-200",
+                icon: "person",
+                nextXp: 200,
+                progress: Math.round((xp / 200) * 100),
+                xpInLevel: xp
+            };
+        }
+
+        function renderDashboard() {
+            if (!currentUser) return;
+
+            // 1. Profile details
+            const userAvatar = document.querySelector("#profile-content img");
+            if (userAvatar) userAvatar.src = currentUser.photoURL || 'https://api.dicebear.com/7.x/bottts/svg?seed=' + currentUser.uid;
+            
+            const profileTextDiv = document.querySelector("#profile-content h2")?.parentElement;
+            if (profileTextDiv) {
+                profileTextDiv.querySelector("h2").innerText = currentUser.name;
+                profileTextDiv.querySelector("p").innerText = currentUser.email;
+            }
+
+            // Calculate Level Rank
+            const rep = currentUser.reputation || 100;
+            const details = getReputationDetails(rep);
+            
+            // Leaderboard Rank calculation
+            let userRank = 1;
+            allUsersList.forEach((u, i) => {
+                if (u.uid === currentUser.uid) {
+                    userRank = i + 1;
+                }
+            });
+
+            const rankBadge = document.querySelector("#profile-content .inline-flex");
+            if (rankBadge) {
+                rankBadge.innerHTML = `<span class="material-symbols-outlined text-[14px] font-bold">${details.icon}</span> ${details.name} · Rank #${userRank}`;
+            }
+
+            // Update level bars
+            const levelLabel = document.querySelector("#profile-content .flex.justify-between.text-xs");
+            if (levelLabel) {
+                levelLabel.innerHTML = `
+                    <span class="font-bold text-slate-heading">Level ${details.level} — ${details.name}</span>
+                    <span class="font-bold text-accent">${rep} XP</span>
+                `;
+            }
+            const levelFill = document.querySelector("#profile-content .progress-bar-fill");
+            if (levelFill) {
+                levelFill.style.width = `${details.progress}%`;
+            }
+            const remainingLabel = document.querySelector("#profile-content p.text-\\[10px\\]");
+            if (remainingLabel) {
+                if (details.nextXp > 0) {
+                    const diff = details.nextXp - rep;
+                    remainingLabel.innerHTML = `
+                        <span class="material-symbols-outlined text-[12px]">info</span>
+                        ${diff} XP until Level ${details.level + 1}
+                    `;
+                } else {
+                    remainingLabel.innerHTML = `
+                        <span class="material-symbols-outlined text-[12px]">workspace_premium</span>
+                        Maximum Reputation Level Reached! 👑
+                    `;
+                }
+            }
+
+            // Stat numbers
+            const repPointsEl = document.querySelector("#profile-content .text-5xl.font-black");
+            if (repPointsEl) repPointsEl.innerText = rep.toLocaleString();
+
+            // Dynamic Member Since
+            let memberSince = 'Member since January 2025';
+            if (currentUser.createdAt) {
+                const date = currentUser.createdAt.toDate ? currentUser.createdAt.toDate() : new Date(currentUser.createdAt);
+                memberSince = `Member since ${date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`;
+            }
+            const memberSinceEl = document.querySelector("#profile-content div.text-\\[10px\\].text-slate-body\\/50");
+            if (memberSinceEl) {
+                memberSinceEl.innerHTML = `<span class="material-symbols-outlined text-[12px]">calendar_today</span> ${memberSince}`;
+            }
+
+            // 2. Stat Counts (Total, Verified, Resolved, Pending)
+            const statTotalEl = document.getElementById("stat-total-reports");
+            const statVerifiedEl = document.getElementById("stat-verified-reports");
+            const statResolvedEl = document.getElementById("stat-resolved-reports");
+            const statPendingEl = document.getElementById("stat-pending-reports");
+
+            const totalCount = userReportsList.length;
+            const verifiedCount = userReportsList.filter(r => r.verified === true).length;
+            const resolvedCount = userReportsList.filter(r => r.status === "resolved").length;
+            const pendingCount = userReportsList.filter(r => r.status === "pending" || r.status === "Pending Verification").length;
+
+            if (statTotalEl) statTotalEl.innerText = totalCount;
+            if (statVerifiedEl) statVerifiedEl.innerText = verifiedCount;
+            if (statResolvedEl) statResolvedEl.innerText = resolvedCount;
+            if (statPendingEl) statPendingEl.innerText = pendingCount;
+
+            // Points breakdown cards (Report = +10, Community Verify = +5, Comments = +2)
+            const breakCards = document.querySelectorAll("#profile-content .grid-cols-3 .text-lg");
+            if (breakCards.length >= 3) {
+                breakCards[0].innerText = (totalCount * 10).toLocaleString(); // Reports points
+                breakCards[1].innerText = (userVerificationsList.length * 5).toLocaleString(); // Verifies points
+                breakCards[2].innerText = (userCommentsList.length * 2).toLocaleString(); // Social/Comments points
+            }
+
+            // Render lists & chart
+            renderBadgesList();
+            renderHistoryList();
+            renderCitizenLeaderboard();
+            drawWeeklyChart();
+        }
+
+        // Render Leaderboard dynamically
+        function renderCitizenLeaderboard() {
+            const list = document.getElementById("citizen-leaderboard-list");
+            if (!list) return;
+            list.innerHTML = "";
+
+            const topUsers = allUsersList.slice(0, 10);
+            topUsers.forEach((u, i) => {
+                const details = getReputationDetails(u.reputation || 100);
+                const isSelf = currentUser && u.uid === currentUser.uid;
+
+                const item = document.createElement("div");
+                item.className = `flex items-center justify-between p-3.5 rounded-xl border transition-all ${isSelf ? 'border-accent bg-accent-bg/40 font-bold' : 'border-outline/50 hover:bg-slate-50'}`;
+                item.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-6 text-center font-black text-xs ${i === 0 ? 'text-amber-500 text-sm' : (i === 1 ? 'text-slate-400 text-sm' : (i === 2 ? 'text-amber-700 text-sm' : 'text-slate-body/50'))}">${i + 1}</span>
+                        <img src="${u.photoURL || 'https://api.dicebear.com/7.x/bottts/svg?seed=' + u.uid}" class="w-8 h-8 rounded-full border border-outline/50 flex-shrink-0" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${u.uid}'">
+                        <div class="min-w-0">
+                            <h4 class="text-xs text-slate-heading truncate leading-snug">${u.name} ${isSelf ? ' (You)' : ''}</h4>
+                            <span class="inline-flex items-center gap-0.5 text-[9px] font-black uppercase tracking-wider text-slate-body/60 mt-0.5">
+                                <span class="material-symbols-outlined text-[10px]">${details.icon}</span>
+                                ${details.name}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="text-right flex-shrink-0 pl-2">
+                        <span class="text-xs font-black text-slate-heading block">${(u.reputation || 100).toLocaleString()}</span>
+                        <span class="text-[8px] uppercase font-bold text-slate-body/40 block leading-tight">XP</span>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+
+        // Render Badges list dynamically
+        function renderBadgesList() {
+            const grid = document.getElementById('badges-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            const badges = [
+                { icon: "local_fire_department", label: "First Report", color: "bg-rose-50 text-rose-600", earned: userReportsList.length > 0 },
+                { icon: "verified", label: "Verified", color: "bg-accent-bg text-accent", earned: currentUser.reputation > 100 },
+                { icon: "eco", label: "Green Guardian", color: "bg-emerald-50 text-emerald-700", earned: userReportsList.some(r => r.category === 'sanitation') },
+                { icon: "star", label: "Top Contributor", color: "bg-amber-50 text-amber-600", earned: currentUser.reputation >= 1200 },
+                { icon: "photo_camera", label: "Photographer", color: "bg-purple-50 text-purple-600", earned: userReportsList.length >= 3 },
+                { icon: "speed", label: "Fast Reporter", color: "bg-orange-50 text-orange-600", earned: userReportsList.some(r => r.status === 'resolved') },
+                { icon: "diversity_3", label: "Team Player", color: "bg-teal-50 text-teal-600", earned: userVerificationsList.length > 0 },
+                { icon: "trophy", label: "Hall of Fame", color: "bg-slate-100 text-slate-400", earned: currentUser.reputation >= 1400 }
+            ];
+
+            const earnedBadgeNames = badges.filter(b => b.earned).map(b => b.label);
+            
+            // Sync badges to Firestore if changed
+            const currentBadges = currentUser.badges || [];
+            const hasNewBadges = earnedBadgeNames.some(b => !currentBadges.includes(b)) || currentBadges.length !== earnedBadgeNames.length;
+            if (hasNewBadges) {
+                const userRef = doc(db, "users", currentUser.uid);
+                updateDoc(userRef, {
+                    badges: earnedBadgeNames
+                }).catch(err => console.error("Failed to save badges:", err));
+            }
+
+            badges.forEach((b, i) => {
+                const el = document.createElement('div');
+                el.className = `card-hover flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border text-center ${b.earned ? 'border-outline/50 bg-white cursor-default' : 'border-dashed border-slate-200 bg-slate-50/50 opacity-50'}`;
+                el.style.animationDelay = `${i * 0.05}s`;
+                el.innerHTML = `
+                    <div class="w-11 h-11 rounded-xl ${b.color} flex items-center justify-center">
+                        <span class="material-symbols-outlined text-xl font-bold">${b.icon}</span>
+                    </div>
+                    <span class="text-[10px] font-bold text-slate-heading leading-tight">${b.label}</span>
+                    ${b.earned ? '<span class="text-[8px] font-black text-emerald-600 uppercase tracking-wider">Earned</span>' : '<span class="text-[8px] font-black text-slate-400 uppercase tracking-wider">Locked</span>'}
+                `;
+                grid.appendChild(el);
+            });
+
+            // Update earned count in header
+            const earnedCount = badges.filter(b => b.earned).length;
+            const badgeCountEl = document.querySelector(".card p-6 .flex.items-center.justify-between.mb-5 span");
+            if (badgeCountEl) {
+                badgeCountEl.innerText = `${earnedCount} of ${badges.length} earned`;
+            }
+        }
+
+
+        // Render History List
+        function renderHistoryList() {
+            const list = document.getElementById('history-list');
+            if (!list) return;
+            list.innerHTML = '';
+
+            const filtered = activeHistoryFilter === 'all' 
+                ? userReportsList 
+                : userReportsList.filter(r => {
+                    if (activeHistoryFilter === 'pending') {
+                        return r.status === 'pending' || r.status === 'Pending Verification';
+                    }
+                    return r.status === activeHistoryFilter;
+                });
+
+            if (filtered.length === 0) {
+                list.innerHTML = `<div class="py-8 text-center text-sm text-slate-body/40 font-semibold w-full">No issues found.</div>`;
+                return;
+            }
+
+            filtered.forEach((issue, i) => {
+                const el = document.createElement('div');
+                el.className = 'flex items-center justify-between p-3.5 rounded-xl hover:bg-accent-bg/50 transition-colors group animate-in';
+                el.style.animationDelay = `${i * 0.04}s`;
+
+                let statusBadge = '';
+                if (issue.status === 'resolved') statusBadge = '<span class="text-[9px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full uppercase">Resolved</span>';
+                else if (issue.status === 'pending' || issue.status === 'Pending Verification') statusBadge = '<span class="text-[9px] font-black text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full uppercase">Pending</span>';
+                else statusBadge = '<span class="text-[9px] font-black text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full uppercase">Critical</span>';
+
+                let catIcon = 'construction';
+                if (issue.category === 'sanitation') catIcon = 'delete';
+                else if (issue.category === 'water') catIcon = 'water_drop';
+                else if (issue.category === 'utility') catIcon = 'lightbulb';
+
+                let dateStr = 'Just now';
+                if (issue.createdAt) {
+                    const date = issue.createdAt.toDate ? issue.createdAt.toDate() : new Date(issue.createdAt);
+                    dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                }
+
+                el.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <div class="w-9 h-9 rounded-lg bg-accent-lighter text-accent flex items-center justify-center flex-shrink-0">
+                            <span class="material-symbols-outlined text-[18px] font-bold">${catIcon}</span>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[10px] font-bold text-accent">#CS-${issue.id.slice(0,4).toUpperCase()}</span>
+                                ${statusBadge}
+                            </div>
+                            <p class="text-xs font-bold text-slate-heading truncate mt-0.5">${issue.title}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4 flex-shrink-0 ml-3">
+                        <span class="text-[10px] text-slate-body/55 font-semibold flex items-center gap-0.5 hidden sm:flex"><span class="material-symbols-outlined text-[11px]">thumb_up</span>${issue.votes}</span>
+                        <span class="text-[10px] text-slate-body/55 font-semibold hidden sm:block">${dateStr}</span>
+                        <span class="material-symbols-outlined text-slate-body/30 text-sm group-hover:text-accent transition-colors">chevron_right</span>
+                    </div>
+                `;
+                el.onclick = () => {
+                    window.location.href = `dashboard.html?reportId=${issue.id}`;
+                };
+                list.appendChild(el);
+            });
+        }
+
+        function filterHistory(filter) {
+            activeHistoryFilter = filter;
+            ['all', 'resolved', 'pending'].forEach(f => {
+                const btn = document.getElementById(`hist-${f}`);
+                if (btn) {
+                    if (f === filter) {
+                        btn.className = 'px-3 py-1 rounded-full text-[10px] font-bold bg-accent text-on-accent transition-all';
+                    } else {
+                        btn.className = 'px-3 py-1 rounded-full text-[10px] font-bold text-slate-body bg-slate-100 hover:bg-slate-200 transition-all';
+                    }
+                }
+            });
+            renderHistoryList();
+        }
+
+        // Verify task and award points
+        async function verifyTask(btn, reportId) {
+            if (!currentUser) return;
+            btn.disabled = true;
+            btn.innerHTML = `<span class="material-symbols-outlined text-[16px] animate-spin">progress_activity</span> Verifying...`;
+            btn.className = 'w-full bg-slate-200 text-slate-500 text-xs font-bold py-2.5 rounded-xl flex items-center justify-center gap-1.5 cursor-not-allowed';
+            
+            try {
+                // 1. Save verification verdict (confirm)
+                const verRef = doc(db, 'verifications', reportId, 'responses', currentUser.uid);
+                await setDoc(verRef, {
+                    userId: currentUser.uid,
+                    userName: currentUser.name || currentUser.displayName || 'Anonymous',
+                    verdict: 'confirm',
+                    reportId: reportId,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+
+                // 2. Count confirmations
+                const allVerSnap = await getDocs(collection(db, 'verifications', reportId, 'responses'));
+                let confirms = 0;
+                allVerSnap.forEach(d => {
+                    if (d.data().verdict === 'confirm') confirms++;
+                });
+
+                // Auto-verify if 5+ confirms
+                if (confirms >= 5) {
+                    const reportRef = doc(db, 'reports', reportId);
+                    const reportSnap = await getDoc(reportRef);
+                    const reportData = reportSnap.data();
+
+                    if (!reportData?.verified) {
+                        await updateDoc(reportRef, {
+                            verified: true,
+                            status: 'Verified',
+                            updatedAt: serverTimestamp()
+                        });
+
+                        // Notify reporter
+                        if (reportData?.reportedBy) {
+                            await addDoc(collection(db, 'notifications'), {
+                                userUid: reportData.reportedBy,
+                                text: `Your report <b>#CS-${reportId.slice(0, 4).toUpperCase()}</b> has been <b>community verified</b> by ${confirms} citizens! ✅`,
+                                icon: 'verified',
+                                color: 'text-emerald-700 bg-emerald-50',
+                                unread: true,
+                                createdAt: serverTimestamp()
+                            });
+                        }
+
+                        // Notify admin (broadcast to 'ADMIN' sentinel UID)
+                        await addDoc(collection(db, 'notifications'), {
+                            userUid: 'ADMIN',
+                            text: `Report <b>#CS-${reportId.slice(0, 4).toUpperCase()}</b> — "${reportData?.title || 'Civic Issue'}" — was <b>auto-verified</b> by community (${confirms} confirms). Immediate review recommended.`,
+                            icon: 'admin_panel_settings',
+                            color: 'text-primary bg-primary/10',
+                            unread: true,
+                            type: 'auto_verification',
+                            reportId: reportId,
+                            createdAt: serverTimestamp()
+                        });
+                    }
+                }
+
+                // 3. Increment reputation points
+                const userRef = doc(db, "users", currentUser.uid);
+                await updateDoc(userRef, {
+                    reputation: increment(15)
+                });
+
+                // 4. Add notification
+                await addDoc(collection(db, "notifications"), {
+                    userUid: currentUser.uid,
+                    text: `Verification logged! You earned <b>+15 XP</b>.`,
+                    icon: "check_circle",
+                    color: "text-emerald-600 bg-emerald-50",
+                    unread: true,
+                    createdAt: serverTimestamp()
+                });
+
+                btn.innerHTML = `<span class="material-symbols-outlined text-[16px]">check_circle</span> Verified! +15 XP Earned`;
+                btn.className = 'w-full bg-emerald-50 text-emerald-700 text-xs font-bold py-2.5 rounded-xl flex items-center justify-center gap-1.5 cursor-default border border-emerald-100';
+
+            } catch (err) {
+                alert("Failed to verify issue: " + err.message);
+                btn.disabled = false;
+                btn.innerHTML = `<span class="material-symbols-outlined text-[16px]">verified</span> Verify Issue`;
+                btn.className = 'w-full bg-accent hover:bg-accent-light text-on-accent text-xs font-bold py-2.5 rounded-xl flex items-center justify-center gap-1.5 active:scale-95 transition-all';
+            }
+        }
+
+
+        // Mark notifications read
+        async function markAllRead() {
+            if (!currentUser) return;
+            try {
+                const notificationsSnap = await getDocs(query(collection(db, "notifications"), where("userUid", "==", currentUser.uid), where("unread", "==", true)));
+                notificationsSnap.forEach(async (d) => {
+                    await updateDoc(doc(db, "notifications", d.id), { unread: false });
+                });
+            } catch (err) {
+                console.error("Failed to mark notifications read: ", err);
+            }
+        }
+
+        // Mark single notification read
+        async function readNotification(notificationId) {
+            if (!currentUser) return;
+            try {
+                await updateDoc(doc(db, "notifications", notificationId), { unread: false });
+            } catch (err) {
+                console.error("Failed to mark notification read: ", err);
+            }
+        }
+
+        // Draw weekly Canvas 2D activity chart
+        function drawWeeklyChart() {
+            const canvas = document.getElementById('weeklyChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = 180 * dpr;
+            ctx.scale(dpr, dpr);
+            canvas.style.height = '180px';
+
+            const W = rect.width;
+            const H = 180;
+            const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            
+            // Calculate real numbers from Firebase lists
+            const now = new Date();
+            const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6); // 7 days window
+
+            const reports = [0, 0, 0, 0, 0, 0, 0];
+            const verifications = [0, 0, 0, 0, 0, 0, 0];
+            const comments = [0, 0, 0, 0, 0, 0, 0];
+
+            // Helper to map Date to Mon-Sun (0-6 index)
+            const getDayIndex = (d) => {
+                const day = d.getDay(); // 0 = Sunday, 1 = Monday, ... 6 = Saturday
+                return day === 0 ? 6 : day - 1;
+            };
+
+            userReportsList.forEach(r => {
+                if (r.createdAt) {
+                    const date = r.createdAt.toDate ? r.createdAt.toDate() : new Date(r.createdAt);
+                    if (date >= startOfWeek) {
+                        reports[getDayIndex(date)]++;
+                    }
+                }
+            });
+
+            userVerificationsList.forEach(v => {
+                if (v.createdAt) {
+                    const date = v.createdAt.toDate ? v.createdAt.toDate() : new Date(v.createdAt);
+                    if (date >= startOfWeek) {
+                        verifications[getDayIndex(date)]++;
+                    }
+                }
+            });
+
+            userCommentsList.forEach(c => {
+                if (c.createdAt) {
+                    const date = c.createdAt.toDate ? c.createdAt.toDate() : new Date(c.createdAt);
+                    if (date >= startOfWeek) {
+                        comments[getDayIndex(date)]++;
+                    }
+                }
+            });
+
+            const maxVal = Math.max(6, ...reports, ...verifications, ...comments);
+
+            const barGroupWidth = (W - 40) / days.length;
+            const barW = 8;
+            const gap = 3;
+            const bottom = H - 24;
+            const chartH = bottom - 10;
+
+            ctx.strokeStyle = '#F1F5F9';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const y = 10 + (chartH / 4) * i;
+                ctx.beginPath();
+                ctx.moveTo(20, y);
+                ctx.lineTo(W - 10, y);
+                ctx.stroke();
+            }
+
+            days.forEach((day, i) => {
+                const cx = 30 + barGroupWidth * i + barGroupWidth / 2;
+
+                const ch = (comments[i] / maxVal) * chartH;
+                ctx.fillStyle = '#D1FAE5';
+                roundRect(ctx, cx - barW * 1.5 - gap, bottom - ch, barW, ch, 4);
+
+                const vh = (verifications[i] / maxVal) * chartH;
+                ctx.fillStyle = '#6EE7B7';
+                roundRect(ctx, cx - barW / 2, bottom - vh, barW, vh, 4);
+
+                const rh = (reports[i] / maxVal) * chartH;
+                ctx.fillStyle = '#2F7D5A';
+                roundRect(ctx, cx + barW / 2 + gap, bottom - rh, barW, rh, 4);
+
+                ctx.fillStyle = '#94A3B8';
+                ctx.font = 'bold 10px Inter';
+                ctx.textAlign = 'center';
+                ctx.fillText(day, cx, H - 6);
+            });
+        }
+
+        function roundRect(ctx, x, y, w, h, r) {
+            if (h <= 0) return;
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h);
+            ctx.lineTo(x, y + h);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        window.addEventListener('resize', drawWeeklyChart);
+    </script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "accent": "#2F7D5A",
+                        "accent-light": "#25684A",
+                        "accent-lighter": "#EAF6F0",
+                        "accent-bg": "#F0FAF5",
+                        "on-accent": "#FFFFFF",
+                        "primary": "#2F7D5A",
+                        "on-primary": "#FFFFFF",
+                        "slate-heading": "#0F172A",
+                        "slate-body": "#475569",
+                        "background": "#F8FAFC",
+                        "outline": "#E2E8F0"
+                    },
+                    borderRadius: {
+                        "card": "20px",
+                        "full": "9999px"
+                    },
+                    spacing: {
+                        "container-max": "1280px",
+                        "gutter": "24px"
+                    },
+                    fontFamily: {
+                        "sans": ["Inter", "system-ui", "sans-serif"]
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
+        .card {
+            background: white;
+            border: 1px solid #E2E8F050;
+            border-radius: 20px;
+            box-shadow: 0 4px 24px -6px rgba(0,0,0,0.04), 0 1px 3px rgba(0,0,0,0.015);
+        }
+        .card-hover { transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+        .card-hover:hover { box-shadow: 0 12px 32px -8px rgba(47,125,90,0.10); transform: translateY(-2px); }
+        .progress-bar-track { background: #F1F5F9; border-radius: 9999px; overflow: hidden; }
+        .progress-bar-fill { border-radius: 9999px; transition: width 1.2s cubic-bezier(0.16, 1, 0.3, 1); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes countUp { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: translateY(0); } }
+        .animate-in { animation: countUp 0.6s cubic-bezier(0.16,1,0.3,1) forwards; }
+    </style>
+</head>
+<body class="bg-background text-slate-body min-h-screen">
+
+    <!-- Navigation -->
+    <nav class="sticky top-0 w-full z-50 bg-white/85 backdrop-blur-md border-b border-outline/50">
+        <div class="flex justify-between items-center h-16 px-gutter max-w-container-max mx-auto">
+            <a href="index.html" class="flex items-center gap-2.5 group">
+                <div class="w-9 h-9 rounded-xl bg-accent flex items-center justify-center text-white shadow-lg shadow-accent/20 group-hover:scale-105 transition-all">
+                    <span class="material-symbols-outlined text-[20px] font-bold">campaign</span>
+                </div>
+                <span class="font-bold text-xl tracking-tight text-slate-heading">CivicSense<span class="text-accent">.ai</span></span>
+            </a>
+            <div class="hidden md:flex items-center gap-8">
+                <a class="text-sm font-semibold text-slate-body hover:text-accent transition-colors" href="index.html">Home</a>
+                <a class="text-sm font-semibold text-slate-body hover:text-accent transition-colors" href="dashboard.html">Map Dashboard</a>
+                <a class="text-sm font-semibold text-accent transition-colors" href="citizen.html">My Profile</a>
+            </div>
+            <div id="nav-action-ctas" class="flex items-center gap-3">
+                <a href="report.html" class="bg-accent text-on-accent px-5 py-2.5 rounded-full text-sm font-semibold hover:opacity-95 active:scale-95 hover:shadow-lg hover:shadow-accent/20 transition-all">
+                    Report Issue
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <main id="profile-content" class="max-w-container-max mx-auto px-gutter py-8 space-y-8">
+
+        <!-- ==================== ROW 1: PROFILE + REPUTATION + WEEKLY CHART ==================== -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- PROFILE SUMMARY CARD -->
+            <div class="card p-6 flex flex-col items-center text-center relative overflow-hidden">
+                <!-- Green decorative header band -->
+                <div class="absolute top-0 left-0 right-0 h-24 bg-gradient-to-br from-accent to-emerald-500 rounded-t-card"></div>
+                
+                <!-- Avatar -->
+                <div class="relative z-10 mt-6 w-20 h-20 rounded-full bg-gradient-to-br from-emerald-400 to-accent text-on-accent flex items-center justify-center text-2xl font-black border-4 border-white shadow-lg shadow-accent/20">
+                    AM
+                </div>
+                
+                <h2 class="text-xl font-black text-slate-heading mt-4">Aarav Mehta</h2>
+                <p class="text-xs text-slate-body mt-0.5">aarav.mehta@civicsense.ai</p>
+                
+                <!-- Rank badge -->
+                <div class="mt-3 inline-flex items-center gap-1.5 bg-accent-lighter text-accent px-3.5 py-1.5 rounded-full text-xs font-bold">
+                    <span class="material-symbols-outlined text-[14px] font-bold">workspace_premium</span>
+                    Civic Champion · Rank #1
+                </div>
+
+                <!-- Quick stats row -->
+                <div class="grid grid-cols-4 gap-2 w-full mt-6 pt-5 border-t border-outline/50">
+                    <div>
+                        <span id="stat-total-reports" class="text-xl font-black text-slate-heading block">0</span>
+                        <span class="text-[10px] font-bold text-slate-body/60 uppercase tracking-wider">Total</span>
+                    </div>
+                    <div>
+                        <span id="stat-verified-reports" class="text-xl font-black text-slate-heading block">0</span>
+                        <span class="text-[10px] font-bold text-slate-body/60 uppercase tracking-wider">Verified</span>
+                    </div>
+                    <div>
+                        <span id="stat-resolved-reports" class="text-xl font-black text-slate-heading block">0</span>
+                        <span class="text-[10px] font-bold text-slate-body/60 uppercase tracking-wider">Resolved</span>
+                    </div>
+                    <div>
+                        <span id="stat-pending-reports" class="text-xl font-black text-slate-heading block">0</span>
+                        <span class="text-[10px] font-bold text-slate-body/60 uppercase tracking-wider">Pending</span>
+                    </div>
+                </div>
+
+                <div class="text-[10px] text-slate-body/50 font-semibold mt-4 flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[12px]">calendar_today</span>
+                    Member since January 2025
+                </div>
+            </div>
+
+            <!-- REPUTATION POINTS CARD -->
+            <div class="card p-6 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center gap-2 mb-5">
+                        <div class="w-10 h-10 rounded-xl bg-accent-lighter text-accent flex items-center justify-center">
+                            <span class="material-symbols-outlined text-xl font-bold">military_tech</span>
+                        </div>
+                        <div>
+                            <h3 class="font-extrabold text-slate-heading text-sm">Reputation Score</h3>
+                            <p class="text-[10px] text-slate-body/60 font-semibold">Points earned from reports, verifications & comments</p>
+                        </div>
+                    </div>
+
+                    <!-- Large point display -->
+                    <div class="flex items-baseline gap-2 mb-1">
+                        <span class="text-5xl font-black text-accent tracking-tight">1,420</span>
+                        <span class="text-sm font-bold text-emerald-600 flex items-center gap-0.5">
+                            <span class="material-symbols-outlined text-sm">trending_up</span>
+                            +86 this week
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Level progress -->
+                <div class="mt-4 space-y-2.5">
+                    <div class="flex justify-between text-xs">
+                        <span class="font-bold text-slate-heading">Level 7 — Civic Champion</span>
+                        <span class="font-bold text-accent">1,420 / 2,000 XP</span>
+                    </div>
+                    <div class="progress-bar-track h-3">
+                        <div class="progress-bar-fill bg-gradient-to-r from-accent to-emerald-400 h-3" style="width: 71%;"></div>
+                    </div>
+                    <p class="text-[10px] font-semibold text-slate-body/55 flex items-center gap-1">
+                        <span class="material-symbols-outlined text-[12px]">info</span>
+                        580 XP until Level 8 — Community Guardian
+                    </p>
+                </div>
+
+                <!-- Points breakdown mini cards -->
+                <div class="grid grid-cols-3 gap-2.5 mt-5">
+                    <div class="bg-accent-bg rounded-xl p-3 text-center">
+                        <span class="text-lg font-black text-accent block">630</span>
+                        <span class="text-[9px] font-bold text-slate-body/60 uppercase">Reports</span>
+                    </div>
+                    <div class="bg-emerald-50 rounded-xl p-3 text-center">
+                        <span class="text-lg font-black text-emerald-700 block">546</span>
+                        <span class="text-[9px] font-bold text-slate-body/60 uppercase">Verifies</span>
+                    </div>
+                    <div class="bg-amber-50 rounded-xl p-3 text-center">
+                        <span class="text-lg font-black text-amber-700 block">244</span>
+                        <span class="text-[9px] font-bold text-slate-body/60 uppercase">Social</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- WEEKLY CONTRIBUTION CHART -->
+            <div class="card p-6 flex flex-col">
+                <div class="flex items-center justify-between mb-5">
+                    <div class="flex items-center gap-2">
+                        <div class="w-10 h-10 rounded-xl bg-accent-lighter text-accent flex items-center justify-center">
+                            <span class="material-symbols-outlined text-xl font-bold">bar_chart</span>
+                        </div>
+                        <div>
+                            <h3 class="font-extrabold text-slate-heading text-sm">Weekly Activity</h3>
+                            <p class="text-[10px] text-slate-body/60 font-semibold">Contributions this week</p>
+                        </div>
+                    </div>
+                    <span class="text-[10px] bg-accent-lighter text-accent px-2.5 py-1 rounded-full font-bold">Jun 22–28</span>
+                </div>
+                
+                <!-- Canvas Bar Chart -->
+                <div class="flex-1 flex items-end relative">
+                    <canvas id="weeklyChart" class="w-full" height="180"></canvas>
+                </div>
+
+                <!-- Legend row -->
+                <div class="flex gap-4 mt-4 pt-3 border-t border-outline/40 text-[10px] font-bold text-slate-body/60">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-accent inline-block"></span> Reports</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-emerald-300 inline-block"></span> Verifications</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-emerald-100 inline-block"></span> Comments</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== ROW 2: BADGES ==================== -->
+        <div class="card p-6">
+            <div class="flex items-center justify-between mb-5">
+                <div class="flex items-center gap-2">
+                    <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-xl font-bold">emoji_events</span>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-slate-heading text-base">Achievement Badges</h3>
+                        <p class="text-[11px] text-slate-body/60 font-semibold">Earned through consistent civic engagement</p>
+                    </div>
+                </div>
+                <span class="text-xs font-bold text-slate-body bg-slate-100 px-3 py-1 rounded-full">8 of 15 earned</span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3" id="badges-grid">
+                <!-- Badges injected by JS -->
+            </div>
+        </div>
+
+        <!-- ==================== ROW 3: ISSUE HISTORY + VERIFICATION TASKS ==================== -->
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+
+            <!-- ISSUE HISTORY (3/5) -->
+            <div class="lg:col-span-3 card p-6 flex flex-col overflow-hidden">
+                <div class="flex items-center justify-between mb-5">
+                    <div class="flex items-center gap-2">
+                        <div class="w-10 h-10 rounded-xl bg-accent-lighter text-accent flex items-center justify-center">
+                            <span class="material-symbols-outlined text-xl font-bold">history</span>
+                        </div>
+                        <h3 class="font-extrabold text-slate-heading text-base">Issue History</h3>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <button onclick="filterHistory('all')" id="hist-all" class="px-3 py-1 rounded-full text-[10px] font-bold bg-accent text-on-accent transition-all">All</button>
+                        <button onclick="filterHistory('resolved')" id="hist-resolved" class="px-3 py-1 rounded-full text-[10px] font-bold text-slate-body bg-slate-100 hover:bg-slate-200 transition-all">Resolved</button>
+                        <button onclick="filterHistory('pending')" id="hist-pending" class="px-3 py-1 rounded-full text-[10px] font-bold text-slate-body bg-slate-100 hover:bg-slate-200 transition-all">Pending</button>
+                    </div>
+                </div>
+
+                <div id="history-list" class="flex-1 overflow-y-auto no-scrollbar space-y-2.5 max-h-[380px]">
+                    <!-- Rows injected by JS -->
+                </div>
+            </div>
+
+            <!-- VERIFICATION TASKS (2/5) -->
+            <div class="lg:col-span-2 card p-6 flex flex-col overflow-hidden">
+                <div class="flex items-center gap-2 mb-5">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-xl font-bold">fact_check</span>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-slate-heading text-base">Pending Verifications</h3>
+                        <p class="text-[10px] text-slate-body/60 font-semibold">Nearby issues needing citizen verification</p>
+                    </div>
+                </div>
+
+                <div id="verification-list" class="flex-1 overflow-y-auto no-scrollbar space-y-3 max-h-[380px]">
+                    <!-- Cards injected by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== ROW 4: NOTIFICATIONS & LEADERBOARD ==================== -->
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 animate-in" style="animation-delay: 0.1s;">
+            <!-- NOTIFICATIONS (3/5) -->
+            <div class="lg:col-span-3 card p-6 flex flex-col overflow-hidden">
+                <div class="flex items-center justify-between mb-5">
+                    <div class="flex items-center gap-2">
+                        <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center relative">
+                            <span class="material-symbols-outlined text-xl font-bold">notifications</span>
+                            <span class="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-rose-500 rounded-full border-2 border-white text-[7px] text-white font-black flex items-center justify-center">0</span>
+                        </div>
+                        <h3 class="font-extrabold text-slate-heading text-base">Notifications</h3>
+                    </div>
+                    <button onclick="markAllRead()" class="text-[11px] font-bold text-accent hover:underline">Mark all as read</button>
+                </div>
+
+                <div id="notifications-list" class="space-y-2">
+                    <!-- Notifications injected by JS -->
+                </div>
+            </div>
+
+            <!-- LEADERBOARD (2/5) -->
+            <div class="lg:col-span-2 card p-6 flex flex-col overflow-hidden">
+                <div class="flex items-center justify-between mb-5">
+                    <div class="flex items-center gap-2">
+                        <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                            <span class="material-symbols-outlined text-xl font-bold">workspace_premium</span>
+                        </div>
+                        <div>
+                            <h3 class="font-extrabold text-slate-heading text-base">Citizen Leaderboard</h3>
+                            <p class="text-[10px] text-slate-body/60 font-semibold">Active community members</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="citizen-leaderboard-list" class="space-y-3 overflow-y-auto no-scrollbar max-h-[300px]">
+                    <!-- Leaderboard entries injected by JS -->
+                </div>
+            </div>
+        </div>
+
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-8 py-6 border-t border-outline/40 text-center text-xs text-slate-body/50 font-semibold">
+        © 2026 CivicSense AI — Citizen Dashboard
+    </footer>
+
+
+</body>
+</html>

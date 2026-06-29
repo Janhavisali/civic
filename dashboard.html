@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html class="light" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Community Issue Map Dashboard | CivicSense AI</title>
+    
+    <!-- Tailwind CSS with Forms and Container Queries plugins -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    
+    <!-- Google Fonts & Material Symbols -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+    
+    <!-- Leaflet.js for full interactive mapping -->
+    <!-- Google Maps JavaScript API -->
+    <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAtsN151TDwmH5NK46v4JgI41eCCxSyOXs&libraries=places"></script>
+
+    <!-- Google Maps Marker Clusterer -->
+    <script src="https://unpkg.com/@googlemaps/markerclusterer/dist/index.min.js"></script>
+
+
+    <!-- Custom Tailwind Configuration -->
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#2D6A4F",
+                        "on-primary": "#FFFFFF",
+                        "slate-heading": "#0F172A",
+                        "slate-body": "#475569",
+                        "background": "#F8FAFC",
+                        "surface-glass": "rgba(255, 255, 255, 0.72)",
+                        "outline": "#E2E8F0"
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "card": "24px",
+                        "full": "9999px"
+                    },
+                    spacing: {
+                        "container-max": "1400px",
+                        "gutter": "24px"
+                    },
+                    fontFamily: {
+                        "sans": ["Inter", "system-ui", "sans-serif"]
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        .apple-shadow {
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.02);
+        }
+        .apple-shadow-lg {
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.06), 0 1px 4px rgba(0, 0, 0, 0.02);
+        }
+        
+        /* Slide drawer transition */
+        .drawer-transition {
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* Custom Marker Colors inside Leaflet */
+        .custom-marker {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            border: 2px solid white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+            transition: transform 0.2s ease;
+        }
+        .custom-marker:hover {
+            transform: scale(1.15) translateY(-2px);
+        }
+
+        /* Hide Scrollbar for cleaner UI */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+    </style>
+</head>
+<body class="bg-background text-slate-body overflow-x-hidden min-h-screen flex flex-col">
+
+    <!-- Navigation Header -->
+    <nav class="sticky top-0 w-full z-[1000] bg-white/85 backdrop-blur-md border-b border-outline/50">
+        <div class="flex justify-between items-center h-16 px-gutter max-w-container-max mx-auto">
+            <!-- Brand Logo -->
+            <a href="index.html" class="flex items-center gap-2.5 group">
+                <div class="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-white shadow-lg shadow-primary/20 group-hover:scale-105 transition-all">
+                    <span class="material-symbols-outlined text-[20px] font-bold">campaign</span>
+                </div>
+                <span class="font-bold text-xl tracking-tight text-slate-heading">CivicSense<span class="text-primary">.ai</span></span>
+            </a>
+            
+            <!-- Mid Links -->
+            <div class="hidden md:flex items-center gap-8">
+                <a class="text-sm font-semibold text-slate-body hover:text-primary transition-colors" href="index.html#features">Features</a>
+                <a class="text-sm font-semibold text-slate-body hover:text-primary transition-colors" href="index.html#how-it-works">How It Works</a>
+                <a class="text-sm font-semibold text-primary transition-colors" href="dashboard.html">Map Dashboard</a>
+                <a class="text-sm font-semibold text-slate-body hover:text-primary transition-colors" href="index.html#map">Live Map</a>
+                <a class="text-sm font-semibold text-slate-body hover:text-primary transition-colors" href="index.html#leaderboard">Leaderboard</a>
+            </div>
+            
+            <!-- Action CTAs -->
+            <div id="nav-action-ctas" class="flex items-center gap-4">
+                <a href="report.html" class="bg-primary text-on-primary px-5 py-2.5 rounded-full text-sm font-semibold hover:opacity-95 active:scale-95 hover:shadow-lg hover:shadow-primary/20 transition-all">
+                    Report Issue
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Dashboard Body -->
+    <main class="flex-1 max-w-container-max w-full mx-auto px-gutter py-6 flex flex-col gap-6 overflow-hidden">
+        
+        <!-- Header overview stats row -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Stat Card 1 -->
+            <div class="bg-white p-5 rounded-2xl border border-outline/65 apple-shadow flex flex-col justify-between">
+                <span class="text-xs font-bold text-slate-body/60 uppercase tracking-wider">Filtered Issues</span>
+                <div class="flex justify-between items-baseline mt-2">
+                    <span id="stat-total" class="text-3xl font-black text-slate-heading">0</span>
+                    <span class="text-[10px] text-primary bg-primary/5 px-2 py-0.5 rounded-md font-semibold">Active</span>
+                </div>
+            </div>
+            <!-- Stat Card 2 -->
+            <div class="bg-white p-5 rounded-2xl border border-outline/65 apple-shadow flex flex-col justify-between">
+                <span class="text-xs font-bold text-slate-body/60 uppercase tracking-wider">Critical Failures</span>
+                <div class="flex justify-between items-baseline mt-2">
+                    <span id="stat-critical" class="text-3xl font-black text-rose-600">0</span>
+                    <span class="text-[10px] text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md font-semibold">Red Code</span>
+                </div>
+            </div>
+            <!-- Stat Card 3 -->
+            <div class="bg-white p-5 rounded-2xl border border-outline/65 apple-shadow flex flex-col justify-between">
+                <span class="text-xs font-bold text-slate-body/60 uppercase tracking-wider">Resolution Rate</span>
+                <div class="flex justify-between items-baseline mt-2">
+                    <span id="stat-rate" class="text-3xl font-black text-slate-heading">0%</span>
+                    <span class="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md font-semibold">Monthly Avg</span>
+                </div>
+            </div>
+            <!-- Stat Card 4 -->
+            <div class="bg-white p-5 rounded-2xl border border-outline/65 apple-shadow flex flex-col justify-between">
+                <span class="text-xs font-bold text-slate-body/60 uppercase tracking-wider">Avg Repair Time</span>
+                <div class="flex justify-between items-baseline mt-2">
+                    <span class="text-3xl font-black text-slate-heading">2.1 Days</span>
+                    <span class="text-[10px] text-primary bg-emerald-50 px-2 py-0.5 rounded-md font-semibold">Fast dispatch</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard Layout with Map + Filters and List -->
+        <div class="flex-1 grid grid-cols-1 lg:grid-cols-4 gap-6 min-h-[500px]">
+            
+            <!-- Left Filters & List Pane (1/4 Column) -->
+            <div class="lg:col-span-1 flex flex-col gap-5 h-full overflow-y-auto no-scrollbar">
+                
+                <!-- Search & Filters Container Card -->
+                <div class="bg-white border border-outline/60 p-5 rounded-2xl apple-shadow flex flex-col gap-4">
+                    <h3 class="font-extrabold text-slate-heading text-base flex items-center gap-2">
+                        <span class="material-symbols-outlined text-primary text-xl font-bold">tune</span>
+                        Filter View
+                    </h3>
+                    
+                    <!-- Category Selector -->
+                    <div class="space-y-1.5">
+                        <label class="block text-[11px] font-bold text-slate-body/60 uppercase tracking-wider">Category</label>
+                        <select id="filter-category" onchange="applyFilters()" class="w-full rounded-xl border border-outline px-3.5 py-2 text-xs font-semibold text-slate-heading focus:border-primary focus:ring-1 focus:ring-primary transition-all">
+                            <option value="all">All Categories</option>
+                            <option value="roads">Road Damage</option>
+                            <option value="sanitation">Sanitation</option>
+                            <option value="water">Water Leakage</option>
+                            <option value="utility">Utility / Street Light</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Status Selector -->
+                    <div class="space-y-1.5">
+                        <label class="block text-[11px] font-bold text-slate-body/60 uppercase tracking-wider">Status / Severity</label>
+                        <select id="filter-status" onchange="applyFilters()" class="w-full rounded-xl border border-outline px-3.5 py-2 text-xs font-semibold text-slate-heading focus:border-primary focus:ring-1 focus:ring-primary transition-all">
+                            <option value="all">All Statuses</option>
+                            <option value="critical">Critical (Red)</option>
+                            <option value="medium">Medium (Yellow)</option>
+                            <option value="under-review">Under Review (Blue)</option>
+                            <option value="resolved">Resolved (Green)</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Distance Range Filter -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between items-center text-[11px]">
+                            <label class="block font-bold text-slate-body/60 uppercase tracking-wider">Search Distance</label>
+                            <span id="distance-value" class="font-bold text-primary">All Distances</span>
+                        </div>
+                        <input type="range" id="filter-distance" min="0.5" max="5.5" step="0.5" value="5.5" oninput="updateDistanceLabel(this.value); applyFilters();" class="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-primary focus:outline-none focus:ring-0">
+                        <div class="flex justify-between text-[10px] text-slate-body/50 font-semibold px-0.5">
+                            <span>500m</span>
+                            <span>2.5km</span>
+                            <span>All</span>
+                        </div>
+                    </div>
+
+                    <!-- Date Filter -->
+                    <div class="space-y-1.5">
+                        <label class="block text-[11px] font-bold text-slate-body/60 uppercase tracking-wider">Date Reported</label>
+                        <select id="filter-date" onchange="applyFilters()" class="w-full rounded-xl border border-outline px-3.5 py-2 text-xs font-semibold text-slate-heading focus:border-primary focus:ring-1 focus:ring-primary transition-all">
+                            <option value="all">Anytime</option>
+                            <option value="today">Today</option>
+                            <option value="week">Last 7 Days</option>
+                            <option value="month">Last 30 Days</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Live Issue List Card -->
+                <div class="bg-white border border-outline/60 p-5 rounded-2xl apple-shadow flex-1 flex flex-col overflow-hidden min-h-[250px]">
+                    <div class="flex justify-between items-center mb-3">
+                        <h4 class="font-bold text-slate-heading text-sm uppercase tracking-wider">Reports List</h4>
+                        <span id="list-count" class="text-[10px] bg-slate-100 px-2 py-0.5 rounded-full font-bold text-slate-heading">0 listed</span>
+                    </div>
+                    
+                    <div id="sidebar-reports-list" class="flex-1 overflow-y-auto pr-1 space-y-3">
+                        <!-- List items will be injected by JavaScript -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Interactive Map Pane (3/4 Column) -->
+            <div class="lg:col-span-3 bg-white rounded-3xl overflow-hidden border border-outline/70 apple-shadow-lg flex flex-col relative min-h-[450px]">
+                
+                <!-- Floating Map Controls (Search Box + Heatmap Toggle) -->
+                <div class="absolute top-4 left-4 z-[999] flex flex-col sm:flex-row gap-2 max-w-[90%]">
+                    <!-- Search Input -->
+                    <div class="relative flex items-center shadow-md rounded-xl bg-white border border-outline/80 overflow-hidden w-64 sm:w-72">
+                        <span class="material-symbols-outlined text-slate-body/50 px-2.5 text-lg">search</span>
+                        <input id="map-search-box" type="text" placeholder="Search address, landmark, city..." class="w-full text-xs font-semibold py-2.5 pr-3 border-0 focus:outline-none focus:ring-0 text-slate-heading">
+                    </div>
+                    <!-- Heatmap Toggle Button -->
+                    <button id="toggle-heatmap-btn" onclick="toggleHeatmap()" class="flex items-center gap-1.5 px-4 py-2.5 bg-white border border-outline/80 rounded-xl shadow-md text-xs font-bold text-slate-heading hover:bg-slate-50 transition-all">
+                        <span class="material-symbols-outlined text-base text-rose-500">grid_view</span>
+                        <span id="heatmap-btn-text">Heatmap View</span>
+                    </button>
+                </div>
+
+                <!-- Live Map Node -->
+                <div id="map-viewport" class="flex-1 w-full h-full"></div>
+
+                
+                <!-- Map Legend overlay -->
+                <div class="absolute bottom-4 left-4 z-[999] bg-white/90 backdrop-blur-md px-3.5 py-2.5 rounded-xl border border-outline/80 shadow-md flex flex-col gap-1.5 text-xs text-slate-heading font-medium">
+                    <span class="font-bold border-b border-outline pb-1 mb-0.5 uppercase tracking-wider text-[9px] text-slate-body/55">Severity & Status Pins</span>
+                    <div class="flex items-center gap-2">
+                        <span class="w-3.5 h-3.5 rounded-full bg-rose-600 border border-white"></span>
+                        Critical (Red)
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-3.5 h-3.5 rounded-full bg-amber-500 border border-white"></span>
+                        Medium (Yellow)
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-3.5 h-3.5 rounded-full bg-blue-600 border border-white"></span>
+                        Under Review (Blue)
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-3.5 h-3.5 rounded-full bg-emerald-500 border border-white"></span>
+                        Resolved (Green)
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </main>
+
+    <!-- SLIDING SIDE PANEL (DETAIL DRAWER) -->
+    <div id="details-drawer" class="fixed top-0 right-0 h-full w-full sm:w-[480px] z-[2000] bg-white border-l border-outline shadow-2xl drawer-transition translate-x-full flex flex-col overflow-hidden">
+        
+        <!-- Drawer Header -->
+        <div class="p-6 border-b border-outline/50 flex justify-between items-center bg-slate-50/50">
+            <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-primary font-bold">page_info</span>
+                <h3 class="font-black text-slate-heading text-lg">Issue Profile</h3>
+            </div>
+            <button onclick="closeDrawer()" class="text-slate-body/50 hover:text-slate-heading p-2 rounded-full hover:bg-slate-100 transition-colors flex items-center justify-center">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+
+        <!-- Drawer Content Body -->
+        <div class="flex-1 overflow-y-auto p-6 space-y-6">
+            
+            <!-- Issue image and status tag overlay -->
+            <div class="relative rounded-2xl overflow-hidden h-[180px] bg-slate-100 border border-outline">
+                <img id="drawer-img" src="#" alt="Issue Evidence" class="w-full h-full object-cover">
+                <div class="absolute top-3 left-3 flex gap-2">
+                    <span id="drawer-badge-status" class="px-3 py-1 rounded-full text-xs font-black text-white shadow-md"></span>
+                    <span id="drawer-badge-severity" class="px-3 py-1 rounded-full text-xs font-black text-slate-heading bg-white border border-outline shadow-md"></span>
+                </div>
+            </div>
+
+            <!-- Title & Location -->
+            <div>
+                <h2 id="drawer-title" class="text-xl font-black text-slate-heading leading-tight"></h2>
+                <div class="flex items-center gap-1.5 text-xs text-slate-body mt-2">
+                    <span class="material-symbols-outlined text-primary text-[16px]">location_on</span>
+                    <span id="drawer-location" class="font-semibold"></span>
+                    <span id="drawer-distance" class="text-[10px] bg-slate-100 px-2 py-0.5 rounded-full font-bold text-slate-body"></span>
+                </div>
+            </div>
+
+            <!-- AI Classification -->
+            <div class="bg-primary/5 rounded-2xl border border-primary/10 p-4 flex justify-between items-center">
+                <div class="flex items-center gap-2.5">
+                    <span class="material-symbols-outlined text-primary text-xl font-bold">auto_awesome</span>
+                    <div>
+                        <h4 class="text-xs font-bold text-primary uppercase tracking-wide">AI Auto-Categorized</h4>
+                        <p id="drawer-ai-category" class="text-sm font-bold text-slate-heading mt-0.5"></p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <span class="text-xs font-black text-primary bg-primary/10 px-2 py-1 rounded-lg">Verified</span>
+                </div>
+            </div>
+
+            <!-- Community Verification Panel -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <label class="block text-[11px] font-bold text-slate-heading uppercase tracking-wider">Community Verification</label>
+                    <span id="drawer-verification-status" class="hidden text-[10px] font-black px-2 py-0.5 rounded-full"></span>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="bg-slate-50 border border-outline rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-semibold text-slate-body">Confirms needed for auto-verification</span>
+                        <span id="drawer-confirm-count" class="font-black text-primary">0 / 5</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                        <div id="drawer-verify-bar" class="h-full bg-gradient-to-r from-primary to-emerald-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <div class="flex items-center justify-between text-[10px] text-slate-body/60 font-semibold">
+                        <span id="drawer-reject-count" class="flex items-center gap-1"><span class="material-symbols-outlined text-[12px] text-rose-500">thumb_down</span>0 rejected</span>
+                        <span id="drawer-moreinfo-count" class="flex items-center gap-1"><span class="material-symbols-outlined text-[12px] text-amber-500">help</span>0 need info</span>
+                        <span id="drawer-votes-count" class="flex items-center gap-1"><span class="material-symbols-outlined text-[12px] text-primary">thumb_up</span>0 upvotes</span>
+                    </div>
+                </div>
+
+                <!-- My Verification (shown only when user is logged in) -->
+                <div id="verification-actions" class="space-y-2">
+                    <p class="text-[11px] font-semibold text-slate-body/70">Have you seen this issue? Cast your verification:</p>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button id="btn-verify-confirm"
+                            onclick="submitVerification('confirm')"
+                            class="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-xl border-2 border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 active:scale-95 transition-all text-xs font-bold">
+                            <span class="material-symbols-outlined text-[20px]">check_circle</span>
+                            Confirm
+                        </button>
+                        <button id="btn-verify-reject"
+                            onclick="submitVerification('reject')"
+                            class="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-xl border-2 border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 active:scale-95 transition-all text-xs font-bold">
+                            <span class="material-symbols-outlined text-[20px]">cancel</span>
+                            Reject
+                        </button>
+                        <button id="btn-verify-moreinfo"
+                            onclick="submitVerification('need_more_info')"
+                            class="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-xl border-2 border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 active:scale-95 transition-all text-xs font-bold">
+                            <span class="material-symbols-outlined text-[20px]">help_outline</span>
+                            Need Info
+                        </button>
+                    </div>
+                    <p id="my-verification-label" class="text-[10px] text-center font-bold text-slate-body/50 mt-1"></p>
+                </div>
+            </div>
+
+
+            <!-- Timeline Resolution Checklist -->
+            <div class="space-y-3">
+                <label class="block text-[11px] font-bold text-slate-heading uppercase tracking-wider">Resolution Progress Timeline</label>
+                <div id="drawer-timeline" class="relative pl-6 space-y-4 border-l-2 border-slate-100">
+                    <!-- Dynamic timeline items will be loaded by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Comments Area -->
+            <div class="space-y-4">
+                <label class="block text-[11px] font-bold text-slate-heading uppercase tracking-wider">Discussion Board</label>
+                
+                <!-- Comment Thread list -->
+                <div id="drawer-comments" class="space-y-3 max-h-[220px] overflow-y-auto pr-1">
+                    <!-- Dynamic comments go here -->
+                </div>
+                
+                <!-- Add comment field -->
+                <div class="flex gap-2 items-center border border-outline rounded-xl p-1 bg-white focus-within:ring-1 focus-within:ring-primary focus-within:border-primary transition-all">
+                    <input id="new-comment-input" type="text" placeholder="Add comment..." class="flex-grow text-xs border-0 py-2 focus:ring-0 focus:outline-none px-3 text-slate-heading font-medium">
+                    <button onclick="submitNewComment()" class="bg-primary text-on-primary hover:opacity-95 p-2 rounded-lg flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform">
+                        <span class="material-symbols-outlined text-[16px] font-bold">send</span>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC & LEAFLET PROGRAMMING -->
+    <script type="module">
+        import { db } from "./firebase.js";
+        import { loginWithGoogle, logoutUser, setupAuthListener } from "./auth.js";
+        import { 
+            collection, 
+            doc, 
+            query, 
+            where, 
+            orderBy, 
+            getDocs,
+            getDoc,
+            setDoc,
+            onSnapshot, 
+            updateDoc, 
+            increment, 
+            addDoc, 
+            arrayUnion, 
+            arrayRemove, 
+            serverTimestamp,
+            Timestamp
+        } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // Global Map Reference
+        let googleMap = null;
+        let activeMarkers = [];
+        let markersById = {};
+        let markerCluster = null;
+        let heatmapCircles = [];
+
+        let heatmapActive = false;
+        let userLocationMarker = null;
+        let tempReportMarker = null;
+        let activeInfoWindow = null;
+        let selectedIssueId = null;
+        let reportsList = [];
+        let commentsListener = null;
+        let verificationsListener = null;
+        let currentUser = null;
+
+        // User coordinates (starts at Mumbai default, updated by geolocation)
+        const userLatLng = { lat: 19.076, lng: 72.877 };
+
+        // Expose handlers globally
+        window.googleSignIn = async () => {
+            try {
+                await loginWithGoogle();
+            } catch (err) {
+                alert("Login failed: " + err.message);
+            }
+        };
+        window.logout = async () => {
+            try {
+                await logoutUser();
+                window.location.reload();
+            } catch (err) {
+                alert("Logout failed: " + err.message);
+            }
+        };
+        window.openDrawer = openDrawer;
+        window.closeDrawer = closeDrawer;
+        window.upvoteSelectedIssue = upvoteSelectedIssue;
+        window.downvoteSelectedIssue = downvoteSelectedIssue;
+        window.submitNewComment = submitNewComment;
+        window.submitVerification = submitVerification;
+        window.applyFilters = applyFilters;
+        window.updateDistanceLabel = updateDistanceLabel;
+        window.toggleHeatmap = toggleHeatmap;
+
+        // Setup Map on Page Load
+        window.addEventListener('DOMContentLoaded', () => {
+            // Check auth state
+            setupAuthListener((user) => {
+                const navCtas = document.getElementById("nav-action-ctas");
+                if (user) {
+                    currentUser = user;
+                    if (navCtas) {
+                        navCtas.innerHTML = `
+                            <a href="citizen.html" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-heading hover:text-primary transition-colors px-3 py-2">
+                                <img src="${user.photoURL || 'https://api.dicebear.com/7.x/bottts/svg?seed=' + user.uid}" class="w-6 h-6 rounded-full border border-outline" alt="${user.name}">
+                                <span>My Profile</span>
+                            </a>
+                            <button onclick="logout()" class="text-sm font-semibold text-rose-600 hover:text-rose-700 transition-colors px-3 py-2">Sign Out</button>
+                            <a href="report.html" class="bg-primary text-on-primary px-5 py-2.5 rounded-full text-sm font-semibold hover:opacity-95 active:scale-95 hover:shadow-lg hover:shadow-primary/20 transition-all">
+                                Report Issue
+                            </a>
+                        `;
+                    }
+                } else {
+                    currentUser = null;
+                    if (navCtas) {
+                        navCtas.innerHTML = `
+                            <button onclick="googleSignIn()" class="text-sm font-semibold text-slate-heading hover:text-primary transition-colors px-3 py-2">Sign In</button>
+                            <a href="report.html" class="bg-primary text-on-primary px-5 py-2.5 rounded-full text-sm font-semibold hover:opacity-95 active:scale-95 hover:shadow-lg hover:shadow-primary/20 transition-all">
+                                Report Issue
+                            </a>
+                        `;
+                    }
+                }
+            });
+
+            // Initialize Google Map (Centered on India by default, Zoom 13)
+            googleMap = new google.maps.Map(document.getElementById('map-viewport'), {
+                zoom: 13,
+                center: { lat: 20.5937, lng: 78.9629 }, // India
+                styles: [
+                    {
+                        "featureType": "all",
+                        "elementType": "labels.text.fill",
+                        "stylers": [{"saturation": 36}, {"color": "#333333"}, {"lightness": 40}]
+                    },
+                    {
+                        "featureType": "all",
+                        "elementType": "labels.text.stroke",
+                        "stylers": [{"visibility": "on"}, {"color": "#ffffff"}, {"lightness": 16}]
+                    },
+                    {
+                        "featureType": "all",
+                        "elementType": "labels.icon",
+                        "stylers": [{"visibility": "off"}]
+                    },
+                    {
+                        "featureType": "administrative",
+                        "elementType": "geometry.fill",
+                        "stylers": [{"color": "#fefefe"}, {"lightness": 20}]
+                    },
+                    {
+                        "featureType": "administrative",
+                        "elementType": "geometry.stroke",
+                        "stylers": [{"color": "#fefefe"}, {"lightness": 17}, {"weight": 1.2}]
+                    },
+                    {
+                        "featureType": "landscape",
+                        "elementType": "geometry",
+                        "stylers": [{"color": "#f5f5f5"}, {"lightness": 20}]
+                    },
+                    {
+                        "featureType": "poi",
+                        "elementType": "geometry",
+                        "stylers": [{"color": "#f5f5f5"}, {"lightness": 21}]
+                    },
+                    {
+                        "featureType": "road.highway",
+                        "elementType": "geometry.fill",
+                        "stylers": [{"color": "#ffffff"}, {"lightness": 17}]
+                    },
+                    {
+                        "featureType": "road.highway",
+                        "elementType": "geometry.stroke",
+                        "stylers": [{"color": "#ffffff"}, {"lightness": 29}, {"weight": 0.2}]
+                    },
+                    {
+                        "featureType": "road.arterial",
+                        "elementType": "geometry",
+                        "stylers": [{"color": "#ffffff"}, {"lightness": 18}]
+                    },
+                    {
+                        "featureType": "road.local",
+                        "elementType": "geometry",
+                        "stylers": [{"color": "#ffffff"}, {"lightness": 16}]
+                    },
+                    {
+                        "featureType": "transit",
+                        "elementType": "geometry",
+                        "stylers": [{"color": "#f2f2f2"}, {"lightness": 19}]
+                    },
+                    {
+                        "featureType": "water",
+                        "elementType": "geometry",
+                        "stylers": [{"color": "#e9e9e9"}, {"lightness": 17}]
+                    }
+                ],
+                mapTypeControl: false,
+                streetViewControl: false,
+                fullscreenControl: false
+            });
+
+            // Initialize MarkerClusterer
+            markerCluster = new markerClusterer.MarkerClusterer({
+                map: googleMap,
+                markers: []
+            });
+
+            // Initialize Heatmap Circles
+            heatmapCircles = [];
+
+
+            // Setup Places Search Box
+            const searchInput = document.getElementById('map-search-box');
+            const searchBox = new google.maps.places.SearchBox(searchInput);
+            googleMap.addListener('bounds_changed', () => {
+                searchBox.setBounds(googleMap.getBounds());
+            });
+            searchBox.addListener('places_changed', () => {
+                const places = searchBox.getPlaces();
+                if (places.length === 0) return;
+                const bounds = new google.maps.LatLngBounds();
+                places.forEach((place) => {
+                    if (!place.geometry || !place.geometry.location) return;
+                    if (place.geometry.viewport) {
+                        bounds.union(place.geometry.viewport);
+                    } else {
+                        bounds.extend(place.geometry.location);
+                    }
+                });
+                googleMap.fitBounds(bounds);
+                googleMap.setZoom(Math.min(15, googleMap.getZoom()));
+            });
+
+            // Request User Location (Requirement 2)
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const userPos = {
+                            lat: position.coords.latitude,
+                            lng: position.coords.longitude
+                        };
+                        userLatLng.lat = userPos.lat;
+                        userLatLng.lng = userPos.lng;
+                        googleMap.setCenter(userPos);
+                        googleMap.setZoom(13);
+
+                        // Blue marker for "You are here"
+                        userLocationMarker = new google.maps.Marker({
+                            position: userPos,
+                            map: googleMap,
+                            title: "You are here",
+                            icon: {
+                                path: google.maps.SymbolPath.CIRCLE,
+                                scale: 10,
+                                fillColor: "#3b82f6",
+                                fillOpacity: 1,
+                                strokeColor: "#ffffff",
+                                strokeWeight: 2
+                            }
+                        });
+
+                        // Start Firestore listener
+                        loadReportsRealtime();
+                    },
+                    (error) => {
+                        console.warn("Location permission denied or error. Fallback to Mumbai.");
+                        fallbackToMumbai();
+                    }
+                );
+            } else {
+                fallbackToMumbai();
+            }
+
+            function fallbackToMumbai() {
+                const mumbaiPos = { lat: 19.076, lng: 72.877 };
+                userLatLng.lat = mumbaiPos.lat;
+                userLatLng.lng = mumbaiPos.lng;
+                googleMap.setCenter(mumbaiPos);
+                googleMap.setZoom(13);
+                loadReportsRealtime();
+            }
+
+            // Click anywhere on map to report new issue (Requirement 8)
+            googleMap.addListener('click', (event) => {
+                const clickedLat = event.latLng.lat();
+                const clickedLng = event.latLng.lng();
+
+                // Drop temporary marker
+                if (tempReportMarker) {
+                    tempReportMarker.setMap(null);
+                }
+                tempReportMarker = new google.maps.Marker({
+                    position: { lat: clickedLat, lng: clickedLng },
+                    map: googleMap,
+                    title: "Report New Issue Here",
+                    icon: {
+                        path: google.maps.SymbolPath.BACKWARD_CLOSED_ARROW,
+                        scale: 6,
+                        fillColor: "#ef4444",
+                        fillOpacity: 0.9,
+                        strokeColor: "#ffffff",
+                        strokeWeight: 1.5
+                    }
+                });
+
+                // Reverse geocode coordinates
+                const geocoder = new google.maps.Geocoder();
+                geocoder.geocode({ location: { lat: clickedLat, lng: clickedLng } }, (results, status) => {
+                    let addressText = "Selected Location";
+                    if (status === "OK" && results[0]) {
+                        addressText = results[0].formatted_address;
+                    }
+
+                    const infoContent = `
+                        <div class="p-3 flex flex-col gap-2 font-sans text-xs text-slate-heading w-[200px] shadow-lg border border-outline bg-white rounded-2xl">
+                            <h4 class="font-extrabold text-sm text-slate-heading leading-snug">📍 Report Issue Here</h4>
+                            <p class="text-slate-body font-medium leading-normal">${addressText}</p>
+                            <a href="report.html?lat=${clickedLat}&lng=${clickedLng}&address=${encodeURIComponent(addressText)}" class="w-full mt-1 py-2 bg-primary text-on-primary rounded-xl font-bold text-center hover:opacity-95 active:scale-95 transition-all block">
+                                Report Civic Issue
+                            </a>
+                        </div>
+                    `;
+
+                    if (activeInfoWindow) activeInfoWindow.close();
+                    activeInfoWindow = new google.maps.InfoWindow({
+                        content: infoContent
+                    });
+                    activeInfoWindow.open({
+                        anchor: tempReportMarker,
+                        map: googleMap,
+                        shouldFocus: false
+                    });
+                });
+            });
+
+            // Set up search filter triggers
+            document.getElementById('filter-category').addEventListener('change', applyFilters);
+            document.getElementById('filter-status').addEventListener('change', applyFilters);
+            document.getElementById('filter-distance').addEventListener('input', applyFilters);
+            document.getElementById('filter-date').addEventListener('change', applyFilters);
+        });
+
+        // Setup real-time reports listener
+        function loadReportsRealtime() {
+            const reportsQuery = query(collection(db, "reports"), where("verified", "==", true));
+            onSnapshot(reportsQuery, (snapshot) => {
+                reportsList = [];
+                snapshot.forEach(docSnap => {
+                    const data = docSnap.data();
+                    const dist = calculateDistance(userLatLng.lat, userLatLng.lng, data.lat, data.lng);
+                    reportsList.push({ id: docSnap.id, distance: dist, ...data });
+                });
+
+                // Client-side sort by createdAt descending
+                reportsList.sort((a, b) => {
+                    const tA = a.createdAt ? (a.createdAt.toDate ? a.createdAt.toDate().getTime() : new Date(a.createdAt).getTime()) : 0;
+                    const tB = b.createdAt ? (b.createdAt.toDate ? b.createdAt.toDate().getTime() : new Date(b.createdAt).getTime()) : 0;
+                    return tB - tA;
+                });
+
+                applyFilters();
+
+                // If redirected with reportId in query parameter, open it
+                const urlParams = new URLSearchParams(window.location.search);
+                const queryReportId = urlParams.get('reportId');
+                if (queryReportId && reportsList.some(r => r.id === queryReportId)) {
+                    openDrawer(queryReportId);
+                }
+            });
+        }
+
+        // Haversine formula to compute distance in km
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371; // km
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = 
+                Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+
+        // Update Distance Filter Label
+        function updateDistanceLabel(val) {
+            const label = document.getElementById('distance-value');
+            if (!label) return;
+            if (val > 5) {
+                label.innerText = "All Distances";
+            } else {
+                label.innerText = `Within ${val} km`;
+            }
+        }
+
+        // Toggle Heatmap Layer View
+        function toggleHeatmap() {
+            heatmapActive = !heatmapActive;
+            const btnText = document.getElementById('heatmap-btn-text');
+            const btnIcon = document.querySelector('#toggle-heatmap-btn span');
+            
+            if (heatmapActive) {
+                // Clear clusterer & markers
+                if (markerCluster) {
+                    markerCluster.clearMarkers();
+                }
+                activeMarkers.forEach(m => m.setMap(null));
+                
+                // Show custom heatmap circles
+                updateHeatmapData(reportsList);
+
+                if (btnText) btnText.innerText = "Pins View";
+                if (btnIcon) btnIcon.innerText = "pin_drop";
+            } else {
+                // Remove heatmap circles
+                heatmapCircles.forEach(c => c.setMap(null));
+                heatmapCircles = [];
+                
+                // Restore pins
+                if (markerCluster) {
+                    markerCluster.addMarkers(activeMarkers);
+                }
+                if (btnText) btnText.innerText = "Heatmap View";
+                if (btnIcon) btnIcon.innerText = "grid_view";
+            }
+        }
+
+        // Render heatmap circles overlay
+        function updateHeatmapData(filteredIssues) {
+            heatmapCircles.forEach(c => c.setMap(null));
+            heatmapCircles = [];
+
+            if (!heatmapActive) return;
+
+            filteredIssues.forEach(issue => {
+                const isCritical = (issue.severity || '').toLowerCase() === 'critical';
+                const color = isCritical ? '#ef4444' : '#f97316';
+                const radius = isCritical ? 100 : 70;
+
+                const circle = new google.maps.Circle({
+                    strokeColor: 'transparent',
+                    strokeOpacity: 0,
+                    strokeWeight: 0,
+                    fillColor: color,
+                    fillOpacity: 0.35,
+                    map: googleMap,
+                    center: { lat: issue.lat, lng: issue.lng },
+                    radius: radius,
+                    clickable: true
+                });
+
+                circle.addListener('click', () => {
+                    openDrawer(issue.id);
+                });
+
+                heatmapCircles.push(circle);
+            });
+        }
+
+
+        // Apply filters & redraw markers + lists
+        function applyFilters() {
+            const categoryFilter = document.getElementById('filter-category').value;
+            const statusFilter = document.getElementById('filter-status').value;
+            const distanceLimit = parseFloat(document.getElementById('filter-distance').value);
+            const dateFilter = document.getElementById('filter-date') ? document.getElementById('filter-date').value : 'all';
+
+            updateDistanceLabel(distanceLimit);
+
+            // Clear markers from clusterer and map
+            if (markerCluster) {
+                markerCluster.clearMarkers();
+            }
+            activeMarkers.forEach(m => m.setMap(null));
+            activeMarkers = [];
+            markersById = {};
+
+            // Filter the database list
+            const filteredIssues = reportsList.filter(issue => {
+                const matchesCategory = (categoryFilter === 'all') || (issue.category === categoryFilter);
+                
+                // Status / Severity filtering mapping
+                let matchesStatus = true;
+                if (statusFilter !== 'all') {
+                    const statusLower = (issue.status || '').toLowerCase();
+                    const severityLower = (issue.severity || '').toLowerCase();
+                    
+                    if (statusFilter === 'critical') {
+                        matchesStatus = (severityLower === 'critical') && (statusLower !== 'resolved') && (statusLower !== 'under review') && (statusLower !== 'under-review');
+                    } else if (statusFilter === 'medium') {
+                        matchesStatus = (severityLower === 'medium') && (statusLower !== 'resolved') && (statusLower !== 'under review') && (statusLower !== 'under-review');
+                    } else if (statusFilter === 'under-review') {
+                        matchesStatus = (statusLower === 'under review') || (statusLower === 'under-review');
+                    } else if (statusFilter === 'resolved') {
+                        matchesStatus = (statusLower === 'resolved');
+                    }
+                }
+
+                const matchesDistance = (distanceLimit > 5) || (issue.distance <= distanceLimit);
+
+                // Date filter logic
+                let matchesDate = true;
+                if (dateFilter !== 'all') {
+                    if (!issue.createdAt) {
+                        matchesDate = false;
+                    } else {
+                        const date = issue.createdAt.toDate ? issue.createdAt.toDate() : new Date(issue.createdAt);
+                        const now = new Date();
+                        const diffTime = Math.abs(now - date);
+                        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                        
+                        if (dateFilter === 'today') {
+                            matchesDate = date.toDateString() === now.toDateString();
+                        } else if (dateFilter === 'week') {
+                            matchesDate = diffDays <= 7;
+                        } else if (dateFilter === 'month') {
+                            matchesDate = diffDays <= 30;
+                        }
+                    }
+                }
+
+                return matchesCategory && matchesStatus && matchesDistance && matchesDate;
+            });
+
+            // Update stats
+            document.getElementById('stat-total').innerText = filteredIssues.length;
+            const criticalCount = filteredIssues.filter(i => {
+                const s = (i.status || '').toLowerCase();
+                const sev = (i.severity || '').toLowerCase();
+                return sev === 'critical' && s !== 'resolved' && s !== 'under review' && s !== 'under-review';
+            }).length;
+            document.getElementById('stat-critical').innerText = criticalCount;
+            
+            // Calculate resolved rate
+            const resolvedCount = filteredIssues.filter(i => (i.status || '').toLowerCase() === 'resolved').length;
+            const ratePercent = filteredIssues.length > 0 ? Math.round((resolvedCount / filteredIssues.length) * 100) : 0;
+            document.getElementById('stat-rate').innerText = `${ratePercent}%`;
+            
+            // Update List count badge
+            document.getElementById('list-count').innerText = `${filteredIssues.length} listed`;
+
+            // Draw Markers on Map and populate Sidebar List
+            const listContainer = document.getElementById('sidebar-reports-list');
+            listContainer.innerHTML = '';
+
+            if (filteredIssues.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="py-8 text-center text-slate-body/55 flex flex-col items-center justify-center gap-1">
+                        <span class="material-symbols-outlined text-3xl">map_error</span>
+                        <p class="text-xs font-bold mt-1">No matching issues</p>
+                        <p class="text-[10px]">Try adjusting your search filters.</p>
+                    </div>
+                `;
+                if (heatmapLayer) {
+                    heatmapLayer.setData([]);
+                }
+                return;
+            }
+
+            const markersToCluster = [];
+
+            filteredIssues.forEach(issue => {
+                // Color mapping: Critical (Red), Pending (Orange), Under Review (Yellow), Resolved (Green), Verified (Blue)
+                let colorHex = "#eab308"; // Default Under Review / Medium (Yellow)
+                
+                const statusLower = (issue.status || '').toLowerCase();
+                const severityLower = (issue.severity || '').toLowerCase();
+
+                if (severityLower === 'critical' && statusLower !== 'resolved') {
+                    colorHex = "#ef4444"; // Red
+                } else if (statusLower === 'pending verification' || statusLower === 'pending' || statusLower === 'ai pending') {
+                    colorHex = "#f97316"; // Orange
+                } else if (statusLower === 'under review' || statusLower === 'under-review') {
+                    colorHex = "#eab308"; // Yellow
+                } else if (statusLower === 'resolved') {
+                    colorHex = "#10b981"; // Green
+                } else if (statusLower === 'verified') {
+                    colorHex = "#3b82f6"; // Blue
+                }
+
+                // Create custom vector pin marker
+                const marker = new google.maps.Marker({
+                    position: { lat: issue.lat, lng: issue.lng },
+                    title: issue.title,
+                    icon: {
+                        path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
+                        fillColor: colorHex,
+                        fillOpacity: 1,
+                        strokeColor: "#ffffff",
+                        strokeWeight: 1.5,
+                        scale: 1.5,
+                        anchor: new google.maps.Point(12, 22),
+                        labelOrigin: new google.maps.Point(12, 9)
+                    }
+                });
+
+                markersById[issue.id] = marker;
+
+                // Add InfoWindow click listener
+                marker.addListener('click', () => {
+                    openDrawer(issue.id);
+                });
+
+                if (!heatmapActive) {
+                    markersToCluster.push(marker);
+                }
+                activeMarkers.push(marker);
+
+                // Populate Sidebar list node
+                const listItem = document.createElement('div');
+                listItem.className = `p-4 rounded-xl border border-outline/75 bg-slate-50/20 hover:bg-slate-50 cursor-pointer hover:border-primary/20 active:scale-[0.98] transition-all flex flex-col gap-1.5 ${selectedIssueId === issue.id ? 'border-primary bg-primary/5' : ''}`;
+                listItem.onclick = () => openDrawer(issue.id);
+                
+                let badgeStyle = 'text-amber-700 bg-amber-50'; // Default Medium
+                if (statusLower === 'resolved') {
+                    badgeStyle = 'text-emerald-700 bg-emerald-50';
+                } else if (statusLower === 'under review' || statusLower === 'under-review') {
+                    badgeStyle = 'text-blue-700 bg-blue-50';
+                } else if (severityLower === 'critical') {
+                    badgeStyle = 'text-rose-700 bg-rose-50';
+                }
+
+                listItem.innerHTML = `
+                    <div class="flex justify-between items-start gap-1">
+                        <span class="text-[9px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-full ${badgeStyle}">
+                            ${issue.status}
+                        </span>
+                        <span class="text-[9px] text-slate-body/55 font-bold flex items-center gap-0.5">
+                            <span class="material-symbols-outlined text-[10px]">location_on</span>
+                            ${issue.distance.toFixed(1)}km away
+                        </span>
+                    </div>
+                    <div>
+                        <h4 class="font-extrabold text-slate-heading text-xs leading-snug">${issue.title}</h4>
+                        <p class="text-[10px] text-slate-body mt-0.5">${issue.location}</p>
+                    </div>
+                    <div class="flex justify-between items-center mt-1 border-t border-outline/40 pt-1.5 text-[9px] font-semibold text-slate-body/60">
+                        <span class="flex items-center gap-0.5"><span class="material-symbols-outlined text-[11px]">thumb_up</span> ${issue.votes || 0} votes</span>
+                    </div>
+                `;
+
+                listContainer.appendChild(listItem);
+            });
+
+            // Update clusterer
+            if (!heatmapActive && markerCluster) {
+                markerCluster.addMarkers(markersToCluster);
+            }
+
+            // Update heatmap layer data
+            updateHeatmapData(filteredIssues);
+        }
+
+
+
+        // ============================================================
+        // VERIFICATION SYSTEM
+        // ============================================================
+
+        /**
+         * Submits (or updates) the current user's verification verdict for the selected report.
+         * Stores in: verifications/{reportId}/responses/{userId}
+         * After saving, checks total confirms and auto-verifies if >= 5.
+         */
+        async function submitVerification(verdict) {
+            if (!selectedIssueId) return;
+            if (!currentUser) {
+                alert('You must be signed in to verify reports.');
+                return;
+            }
+
+            // Disable buttons during save
+            ['confirm', 'reject', 'need_more_info'].forEach(v => {
+                const btn = document.getElementById(`btn-verify-${v === 'need_more_info' ? 'moreinfo' : v}`);
+                if (btn) btn.disabled = true;
+            });
+            document.getElementById('my-verification-label').innerText = 'Saving...';
+
+            try {
+                const verRef = doc(db, 'verifications', selectedIssueId, 'responses', currentUser.uid);
+                await setDoc(verRef, {
+                    userId: currentUser.uid,
+                    userName: currentUser.name || currentUser.displayName || 'Anonymous',
+                    verdict: verdict,
+                    reportId: selectedIssueId,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+
+                // Increment verifying user reputation by +5 XP
+                const userRef = doc(db, "users", currentUser.uid);
+                await updateDoc(userRef, {
+                    reputation: increment(5)
+                }).catch(err => console.warn("Failed to award verification points:", err));
+
+                // Count all verifications for this report
+                const allVerSnap = await getDocs(collection(db, 'verifications', selectedIssueId, 'responses'));
+                let confirms = 0, rejects = 0, moreInfos = 0;
+                allVerSnap.forEach(d => {
+                    const v = d.data().verdict;
+                    if (v === 'confirm') confirms++;
+                    else if (v === 'reject') rejects++;
+                    else if (v === 'need_more_info') moreInfos++;
+                });
+
+                // Auto-verify if 5+ confirms
+                if (confirms >= 5) {
+                    const reportRef = doc(db, 'reports', selectedIssueId);
+                    const reportSnap = await getDoc(reportRef);
+                    const reportData = reportSnap.data();
+
+                    // Only update if not already verified
+                    if (!reportData?.verified) {
+                        await updateDoc(reportRef, {
+                            verified: true,
+                            status: 'Verified',
+                            updatedAt: serverTimestamp()
+                        });
+
+                        // Notify reporter & award +20 XP
+                        if (reportData?.reportedBy) {
+                            const reporterRef = doc(db, "users", reportData.reportedBy);
+                            await updateDoc(reporterRef, {
+                                reputation: increment(20)
+                            }).catch(err => console.warn("Failed to award verified points to reporter:", err));
+
+                            await addDoc(collection(db, 'notifications'), {
+                                userUid: reportData.reportedBy,
+                                text: `Your report <b>#CS-${selectedIssueId.slice(0, 4).toUpperCase()}</b> has been <b>community verified</b> by ${confirms} citizens! ✅`,
+                                icon: 'verified',
+                                color: 'text-emerald-700 bg-emerald-50',
+                                unread: true,
+                                createdAt: serverTimestamp()
+                            });
+                        }
+
+
+                        // Notify admin (broadcast to 'admin' sentinel UID)
+                        await addDoc(collection(db, 'notifications'), {
+                            userUid: 'ADMIN',
+                            text: `Report <b>#CS-${selectedIssueId.slice(0, 4).toUpperCase()}</b> — "${reportData?.title || 'Civic Issue'}" — was <b>auto-verified</b> by community (${confirms} confirms). Immediate review recommended.`,
+                            icon: 'admin_panel_settings',
+                            color: 'text-primary bg-primary/10',
+                            unread: true,
+                            type: 'auto_verification',
+                            reportId: selectedIssueId,
+                            createdAt: serverTimestamp()
+                        });
+                    }
+                }
+
+                // Re-enable buttons
+                ['confirm', 'reject', 'moreinfo'].forEach(v => {
+                    const btn = document.getElementById(`btn-verify-${v}`);
+                    if (btn) btn.disabled = false;
+                });
+
+            } catch (err) {
+                console.error('Verification failed:', err);
+                document.getElementById('my-verification-label').innerText = 'Error saving. Try again.';
+                ['confirm', 'reject', 'moreinfo'].forEach(v => {
+                    const btn = document.getElementById(`btn-verify-${v}`);
+                    if (btn) btn.disabled = false;
+                });
+            }
+        }
+
+        /**
+         * Attaches a realtime listener to the verifications subcollection.
+         * Updates the progress bar, counts, and highlights the user's own vote.
+         */
+        function loadVerificationsRealtime(reportId) {
+            if (verificationsListener) verificationsListener();
+
+            const verQuery = collection(db, 'verifications', reportId, 'responses');
+            verificationsListener = onSnapshot(verQuery, snapshot => {
+                let confirms = 0, rejects = 0, moreInfos = 0;
+                let myVote = null;
+
+                snapshot.forEach(d => {
+                    const data = d.data();
+                    if (data.verdict === 'confirm') confirms++;
+                    else if (data.verdict === 'reject') rejects++;
+                    else if (data.verdict === 'need_more_info') moreInfos++;
+                    if (currentUser && d.id === currentUser.uid) myVote = data.verdict;
+                });
+
+                // Update progress bar
+                const pct = Math.min(100, Math.round((confirms / 5) * 100));
+                document.getElementById('drawer-verify-bar').style.width = `${pct}%`;
+                document.getElementById('drawer-confirm-count').innerText = `${confirms} / 5`;
+                document.getElementById('drawer-reject-count').innerHTML = `<span class="material-symbols-outlined text-[12px] text-rose-500">thumb_down</span>${rejects} rejected`;
+                document.getElementById('drawer-moreinfo-count').innerHTML = `<span class="material-symbols-outlined text-[12px] text-amber-500">help</span>${moreInfos} need info`;
+                document.getElementById('drawer-votes-count').innerHTML = `<span class="material-symbols-outlined text-[12px] text-primary">thumb_up</span>${confirms} confirms`;
+
+                // Verification status badge
+                const badge = document.getElementById('drawer-verification-status');
+                if (confirms >= 5) {
+                    badge.innerText = '✅ Auto-Verified';
+                    badge.className = 'text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200';
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+
+                // Highlight user's current vote & show label
+                const verdictColors = {
+                    confirm: 'border-emerald-500 ring-2 ring-emerald-400 bg-emerald-100',
+                    reject: 'border-rose-500 ring-2 ring-rose-400 bg-rose-100',
+                    need_more_info: 'border-amber-500 ring-2 ring-amber-400 bg-amber-100'
+                };
+                const defaultColors = {
+                    confirm: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+                    reject: 'border-rose-200 bg-rose-50 text-rose-600',
+                    moreinfo: 'border-amber-200 bg-amber-50 text-amber-700'
+                };
+
+                // Reset all buttons
+                const btnConfirm = document.getElementById('btn-verify-confirm');
+                const btnReject = document.getElementById('btn-verify-reject');
+                const btnMoreinfo = document.getElementById('btn-verify-moreinfo');
+                if (btnConfirm) btnConfirm.className = `flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-xl border-2 ${defaultColors.confirm} hover:bg-emerald-100 active:scale-95 transition-all text-xs font-bold`;
+                if (btnReject) btnReject.className = `flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-xl border-2 ${defaultColors.reject} hover:bg-rose-100 active:scale-95 transition-all text-xs font-bold`;
+                if (btnMoreinfo) btnMoreinfo.className = `flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-xl border-2 ${defaultColors.moreinfo} hover:bg-amber-100 active:scale-95 transition-all text-xs font-bold`;
+
+                const myLabel = document.getElementById('my-verification-label');
+                if (myVote) {
+                    const labelMap = { confirm: '✅ You confirmed this report', reject: '❌ You rejected this report', need_more_info: '❓ You requested more info' };
+                    if (myLabel) myLabel.innerText = labelMap[myVote] || '';
+                    // Highlight active button
+                    if (myVote === 'confirm' && btnConfirm) btnConfirm.className = `flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-xl border-2 ${verdictColors.confirm} active:scale-95 transition-all text-xs font-bold text-emerald-800`;
+                    if (myVote === 'reject' && btnReject) btnReject.className = `flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-xl border-2 ${verdictColors.reject} active:scale-95 transition-all text-xs font-bold text-rose-800`;
+                    if (myVote === 'need_more_info' && btnMoreinfo) btnMoreinfo.className = `flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-xl border-2 ${verdictColors.need_more_info} active:scale-95 transition-all text-xs font-bold text-amber-800`;
+                } else {
+                    if (myLabel) myLabel.innerText = '';
+                }
+            });
+        }
+
+        // Open details side panel
+        function openDrawer(issueId) {
+            selectedIssueId = issueId;
+            const issue = reportsList.find(i => i.id === issueId);
+            if (!issue) return;
+
+            // Pan map to center marker on Google Maps
+            if (googleMap) {
+                googleMap.panTo({ lat: issue.lat, lng: issue.lng });
+                
+                // Show InfoWindow
+                const marker = markersById[issueId];
+                if (marker) {
+                    const dateStr = issue.createdAt ? (issue.createdAt.toDate ? issue.createdAt.toDate() : new Date(issue.createdAt)).toLocaleDateString() : 'Unknown';
+                    const reporterName = issue.reportedByName || 'Anonymous';
+                    const infoContent = `
+                        <div class="card p-3 flex flex-col gap-2 font-sans text-xs text-slate-heading w-[220px] max-w-full shadow-lg border border-outline bg-white rounded-2xl">
+                            <img src="${issue.image || issue.imageURL || 'https://images.unsplash.com/photo-1584467541268-b040f83be3fd?q=80&w=600&auto=format&fit=crop'}" class="w-full h-24 object-cover rounded-xl" />
+                            <div class="space-y-1">
+                                <h4 class="font-extrabold text-sm truncate leading-snug">${issue.title}</h4>
+                                <div class="flex flex-wrap gap-1 text-[9px] font-bold">
+                                    <span class="px-2 py-0.5 rounded bg-slate-100">${issue.category.toUpperCase()}</span>
+                                    <span class="px-2 py-0.5 rounded bg-rose-50 text-rose-600">${issue.severity.toUpperCase()}</span>
+                                </div>
+                                <div class="text-[10px] text-slate-body font-medium space-y-0.5 pt-1">
+                                    <div><strong>Status:</strong> <span class="capitalize">${issue.status}</span></div>
+                                    <div><strong>Address:</strong> <span class="truncate block max-w-full">${issue.location || issue.address || 'Unknown'}</span></div>
+                                    <div><strong>Date:</strong> <span>${dateStr}</span></div>
+                                    <div><strong>By:</strong> <span>${reporterName}</span></div>
+                                    <div><strong>Votes:</strong> <span>${issue.votes || 0}</span></div>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5 mt-1">
+                                <button onclick="window.openDrawer('${issue.id}')" class="py-2 rounded-xl bg-primary text-on-primary text-[10px] font-bold hover:opacity-95 active:scale-95 transition-all text-center">
+                                    Details
+                                </button>
+                                <a href="https://www.google.com/maps/dir/?api=1&origin=${userLatLng.lat},${userLatLng.lng}&destination=${issue.lat},${issue.lng}" target="_blank" class="py-2 rounded-xl bg-slate-900 text-white text-[10px] font-bold hover:opacity-95 active:scale-95 transition-all text-center flex items-center justify-center gap-0.5">
+                                    <span class="material-symbols-outlined text-[12px]">directions</span> Navigate
+                                </a>
+                            </div>
+                        </div>
+                    `;
+                    
+                    if (activeInfoWindow) activeInfoWindow.close();
+                    activeInfoWindow = new google.maps.InfoWindow({
+                        content: infoContent
+                    });
+                    activeInfoWindow.open({
+                        anchor: marker,
+                        map: googleMap,
+                        shouldFocus: false
+                    });
+                }
+            }
+
+            // Populate Drawer content
+
+            document.getElementById('drawer-img').src = issue.image || issue.imageURL || 'https://images.unsplash.com/photo-1584467541268-b040f83be3fd?q=80&w=600&auto=format&fit=crop';
+            document.getElementById('drawer-title').innerText = issue.title;
+            document.getElementById('drawer-location').innerText = issue.location;
+            document.getElementById('drawer-distance').innerText = `${issue.distance.toFixed(1)} km away`;
+            document.getElementById('drawer-ai-category').innerText = issue.ai_cat || "AI Classification pending";
+
+            // Show/hide verification actions based on auth
+            const verActions = document.getElementById('verification-actions');
+            if (currentUser) {
+                verActions.classList.remove('hidden');
+            } else {
+                verActions.classList.add('hidden');
+            }
+
+            // Load realtime verifications
+            loadVerificationsRealtime(issueId);
+
+            // Status Badge
+            const statusBadge = document.getElementById('drawer-badge-status');
+            statusBadge.innerText = issue.status.toUpperCase();
+             if (issue.status === 'critical') {
+                 statusBadge.className = "px-3 py-1 rounded-full text-xs font-black text-white bg-rose-600 shadow-md";
+             } else if (issue.status === 'pending' || issue.status === 'Pending Verification') {
+                 statusBadge.className = "px-3 py-1 rounded-full text-xs font-black text-white bg-amber-500 shadow-md";
+             } else {
+                 statusBadge.className = "px-3 py-1 rounded-full text-xs font-black text-white bg-emerald-600 shadow-md";
+             }
+
+            // Severity Badge
+            const severityBadge = document.getElementById('drawer-badge-severity');
+            severityBadge.innerText = `SEVERITY: ${(issue.severity || 'Medium').toUpperCase()}`;
+
+            // Populate vertical timeline
+            const timelineContainer = document.getElementById('drawer-timeline');
+            timelineContainer.innerHTML = '';
+            
+            const timeline = issue.timeline || [
+                { title: "Reported by citizen", date: "Just now", done: true },
+                { title: "AI categorized", date: "Just now", done: true },
+                { title: "Under review by ward engineer", date: "Pending", done: false },
+                { title: "Repairs dispatched", date: "Pending", done: false },
+                { title: "Resolved & Verified", date: "Pending", done: false }
+            ];
+
+            timeline.forEach((step) => {
+                const stepItem = document.createElement('div');
+                stepItem.className = "relative mb-4";
+                const dotColorClass = step.done ? 'bg-primary border-primary' : 'bg-white border-slate-200';
+                const textColorClass = step.done ? 'text-slate-heading font-bold' : 'text-slate-body/50 font-normal';
+                
+                stepItem.innerHTML = `
+                    <span class="absolute -left-[31px] top-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-full border-2 ${dotColorClass} z-10">
+                        ${step.done ? '<span class="material-symbols-outlined text-[10px] text-white font-black">check</span>' : ''}
+                    </span>
+                    <div>
+                        <p class="text-xs ${textColorClass}">${step.title}</p>
+                        <p class="text-[9px] text-slate-body/55 mt-0.5 font-semibold">${step.date}</p>
+                    </div>
+                `;
+                timelineContainer.appendChild(stepItem);
+            });
+
+            // Set up dynamic comments listener
+            if (commentsListener) commentsListener(); // Unsubscribe existing
+            const commentsQuery = query(
+                collection(db, "comments"), 
+                where("reportId", "==", issueId)
+            );
+            commentsListener = onSnapshot(commentsQuery, (snapshot) => {
+                const comments = [];
+                snapshot.forEach(doc => {
+                    comments.push(doc.data());
+                });
+
+                // Sort client-side by createdAt asc to avoid composite index requirement
+                comments.sort((a, b) => {
+                    const tA = a.createdAt ? (a.createdAt.toDate ? a.createdAt.toDate().getTime() : new Date(a.createdAt).getTime()) : 0;
+                    const tB = b.createdAt ? (b.createdAt.toDate ? b.createdAt.toDate().getTime() : new Date(b.createdAt).getTime()) : 0;
+                    return tA - tB;
+                });
+
+                renderComments(comments);
+            });
+
+            // Open/slide in drawer
+            const drawer = document.getElementById('details-drawer');
+            drawer.classList.remove('translate-x-full');
+        }
+
+        // Close details side panel
+        function closeDrawer() {
+            selectedIssueId = null;
+            if (commentsListener) {
+                commentsListener();
+                commentsListener = null;
+            }
+            if (verificationsListener) {
+                verificationsListener();
+                verificationsListener = null;
+            }
+            const drawer = document.getElementById('details-drawer');
+            drawer.classList.add('translate-x-full');
+        }
+
+        // Upvote / Downvote (legacy — kept for backward compatibility)
+        async function upvoteSelectedIssue() { await submitVerification('confirm'); }
+        async function downvoteSelectedIssue() { await submitVerification('reject'); }
+
+        // Render comments list helper
+        function renderComments(commentsList) {
+            const commentsContainer = document.getElementById('drawer-comments');
+            commentsContainer.innerHTML = '';
+            
+            if (commentsList.length === 0) {
+                commentsContainer.innerHTML = `<p class="text-[11px] text-slate-body/50 italic py-2">No comments posted yet.</p>`;
+                return;
+            }
+
+            commentsList.forEach(c => {
+                const commentBox = document.createElement('div');
+                commentBox.className = "bg-slate-50 border border-outline/50 p-3 rounded-xl flex flex-col gap-0.5 text-xs text-slate-heading";
+                commentBox.innerHTML = `
+                    <span class="font-bold text-slate-heading flex items-center gap-1">
+                        <span class="material-symbols-outlined text-[14px]">account_circle</span>
+                        ${c.authorName || "Anonymous"}
+                    </span>
+                    <span class="text-slate-body font-medium leading-relaxed">${c.text}</span>
+                `;
+                commentsContainer.appendChild(commentBox);
+            });
+            
+            commentsContainer.scrollTop = commentsContainer.scrollHeight;
+        }
+
+        // Submit new comment
+        async function submitNewComment() {
+            if (selectedIssueId === null) return;
+            if (!currentUser) {
+                alert("You must be logged in to comment.");
+                return;
+            }
+            const input = document.getElementById('new-comment-input');
+            const commentText = input.value.trim();
+            if (commentText === "") return;
+
+            try {
+                await addDoc(collection(db, "comments"), {
+                    reportId: selectedIssueId,
+                    authorName: currentUser.name,
+                    authorUid: currentUser.uid,
+                    text: commentText,
+                    createdAt: serverTimestamp()
+                });
+
+                // Increment comment user reputation by +2 XP
+                const userRef = doc(db, "users", currentUser.uid);
+                await updateDoc(userRef, {
+                    reputation: increment(2)
+                }).catch(err => console.warn("Failed to award comment points:", err));
+
+                input.value = "";
+            } catch (err) {
+                alert("Failed to submit comment: " + err.message);
+            }
+        }
+    </script>
+</body>
+</html>

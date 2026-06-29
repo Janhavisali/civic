@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html class="light" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>CivicSense AI | Empowering Communities Through Intelligent Civic Action</title>
+    
+    <!-- Tailwind CSS with Forms and Container Queries plugins -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    
+    <!-- Google Fonts & Material Symbols -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+    
+    <!-- Custom Tailwind Configuration -->
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#2F7D5A",
+                        "on-primary": "#FFFFFF",
+                        "slate-heading": "#0F172A",
+                        "slate-body": "#475569",
+                        "background": "#FFFFFF",
+                        "surface-glass": "rgba(255, 255, 255, 0.72)",
+                        "outline": "#E2E8F0"
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "card": "24px",
+                        "full": "9999px"
+                    },
+                    spacing: {
+                        "container-max": "1200px",
+                        "gutter": "24px"
+                    },
+                    fontFamily: {
+                        "sans": ["Inter", "system-ui", "sans-serif"]
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        /* Glassmorphism navigation styling */
+        .glass-nav {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: saturate(180%) blur(20px);
+            -webkit-backdrop-filter: saturate(180%) blur(20px);
+        }
+        
+        /* Soft, premium, Apple-inspired ambient shadows */
+        .apple-shadow {
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.02);
+        }
+        .apple-shadow-lg {
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.06), 0 1px 4px rgba(0, 0, 0, 0.02);
+        }
+        .apple-shadow-hover {
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .apple-shadow-hover:hover {
+            box-shadow: 0 20px 40px -10px rgba(45, 106, 79, 0.05), 0 1px 5px rgba(0, 0, 0, 0.02);
+            transform: translateY(-2px);
+        }
+        
+        /* Smooth reveal transitions on scroll */
+        .reveal {
+            opacity: 0;
+            transform: translateY(24px);
+            transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        /* Pulse dot for map marker */
+        .ping-slow {
+            animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+        }
+    </style>
+</head>
+<body class="bg-background text-slate-body overflow-x-hidden selection:bg-primary/10 selection:text-primary">
+
+    <!-- Navigation Header -->
+    <nav class="sticky top-0 w-full z-50 glass-nav border-b border-outline/50">
+        <div class="flex justify-between items-center h-16 px-gutter max-w-container-max mx-auto">
+            <!-- Brand Logo -->
+            <a href="#" class="flex items-center gap-2.5 group">
+                <div class="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-white shadow-lg shadow-primary/20 group-hover:scale-105 transition-all">
+                    <span class="material-symbols-outlined text-[20px] font-bold">campaign</span>
+                </div>
+                <span class="font-bold text-xl tracking-tight text-slate-heading">CivicSense<span class="text-primary">.ai</span></span>
+            </a>
+            
+            <!-- Mid Links -->
+            <div class="hidden md:flex items-center gap-8">
+                <a class="text-sm font-semibold text-slate-body hover:text-primary transition-colors" href="#features">Features</a>
+                <a class="text-sm font-semibold text-slate-body hover:text-primary transition-colors" href="#how-it-works">How It Works</a>
+                <a class="text-sm font-semibold text-slate-body hover:text-primary transition-colors" href="dashboard.html">Map Dashboard</a>
+                <a class="text-sm font-semibold text-slate-body hover:text-primary transition-colors" href="municipal.html">Admin Panel</a>
+                <a class="text-sm font-semibold text-slate-body hover:text-primary transition-colors" href="#leaderboard">Leaderboard</a>
+            </div>
+            
+            <!-- Action CTAs -->
+            <div id="nav-action-ctas" class="flex items-center gap-4">
+                <a href="citizen.html" class="hidden sm:inline-flex items-center gap-1.5 text-sm font-semibold text-slate-heading hover:text-primary transition-colors px-3 py-2">
+                    <span class="material-symbols-outlined text-[18px]">account_circle</span>
+                    My Profile
+                </a>
+                <button onclick="openModal()" class="bg-primary text-on-primary px-5 py-2.5 rounded-full text-sm font-semibold hover:opacity-95 active:scale-95 hover:shadow-lg hover:shadow-primary/20 transition-all">
+                    Report Issue
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="relative pt-24 pb-20 overflow-hidden bg-gradient-to-b from-slate-50/50 to-white">
+        <div class="max-w-container-max mx-auto px-gutter grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+            
+            <!-- Left Info column -->
+            <div class="reveal active">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 text-primary font-bold text-xs mb-6 uppercase tracking-wider">
+                    <span class="material-symbols-outlined text-[14px]">auto_awesome</span>
+                    AI-Powered Civic Engagement
+                </div>
+                <h1 class="text-[40px] sm:text-[54px] font-extrabold text-slate-heading mb-6 tracking-tight leading-[1.08]">
+                    Empowering Communities through <span class="text-primary bg-clip-text">Intelligent Action</span>
+                </h1>
+                <p class="text-lg text-slate-body mb-10 leading-relaxed max-w-xl">
+                    Report, verify, and resolve local issues with automated AI classification, instant municipal routing, and citizen-led verification.
+                </p>
+                <div class="flex flex-wrap gap-4">
+                    <button onclick="openModal()" class="bg-primary text-on-primary px-8 py-4 rounded-full font-bold text-base hover:opacity-95 active:scale-95 hover:shadow-xl hover:shadow-primary/20 transition-all flex items-center gap-2 group">
+                        Report Issue
+                        <span class="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">arrow_forward</span>
+                    </button>
+                    <a href="dashboard.html" class="border border-outline text-slate-heading px-8 py-4 rounded-full font-bold text-base hover:bg-slate-50 active:scale-95 transition-all text-center">
+                        Explore Map
+                    </a>
+                </div>
+            </div>
+            
+            <!-- Right Mockup column -->
+            <div class="relative reveal active" style="transition-delay: 200ms;">
+                <!-- Decorative Glows -->
+                <div class="absolute -top-12 -right-12 w-64 h-64 bg-primary/5 blur-3xl rounded-full"></div>
+                <div class="absolute -bottom-12 -left-12 w-48 h-48 bg-primary/5 blur-2xl rounded-full"></div>
+                
+                <!-- Main Illustration Card -->
+                <div class="rounded-card overflow-hidden apple-shadow-lg border border-outline/50 bg-white p-2.5 relative z-10 hover:scale-[1.01] transition-transform">
+                    <img alt="Futuristic AI-powered city visualization" class="w-full h-auto rounded-[16px] object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBLezlIOdG0nlBLYcVM1zdOzyado0ZwSfLgj0jS2R3h4-_SAjIqBYwZsUPoA67ZA0Q47heLUKOzx8EoarCzfgrhZI-7z7_K-hyBSNfBoDDeDDnaRvwWS19KXPVo2bolSdn9On6jNFn1-BwfWPTyFQCcnyXDz5lh9A0ViyZTsNXIpcvnlO3kggHRwGJCaaAvNfbbw8DX-j_ysYWYgQ1nwKLSjOU32jz-9UH8f9444dVNiABEkH0oXvVq0DOTaQjm1_v2nkM9XZPa1CsJ"/>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Community Impact Statistics (Stats) Section -->
+    <section class="py-12 border-y border-outline/30 bg-slate-50/20">
+        <div class="max-w-container-max mx-auto px-gutter">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Stat Card 1 -->
+                <div class="bg-white p-6 rounded-card apple-shadow border border-outline/40 text-center reveal active">
+                    <div class="text-3xl font-black text-slate-heading mb-1 counter" data-target="24850">0</div>
+                    <div class="text-xs uppercase tracking-widest font-semibold text-slate-body/70">Issues Resolved</div>
+                </div>
+                <!-- Stat Card 2 -->
+                <div class="bg-white p-6 rounded-card apple-shadow border border-outline/40 text-center reveal active" style="transition-delay: 100ms;">
+                    <div class="text-3xl font-black text-slate-heading mb-1 flex justify-center items-baseline">
+                        <span class="counter" data-target="2.4" data-decimals="1">0</span><span class="text-lg font-bold ml-0.5">Days</span>
+                    </div>
+                    <div class="text-xs uppercase tracking-widest font-semibold text-slate-body/70">Avg Dispatch Time</div>
+                </div>
+                <!-- Stat Card 3 -->
+                <div class="bg-white p-6 rounded-card apple-shadow border border-outline/40 text-center reveal active" style="transition-delay: 200ms;">
+                    <div class="text-3xl font-black text-slate-heading mb-1 counter" data-target="12450">0</div>
+                    <div class="text-xs uppercase tracking-widest font-semibold text-slate-body/70">Active Citizens</div>
+                </div>
+                <!-- Stat Card 4 -->
+                <div class="bg-white p-6 rounded-card apple-shadow border border-outline/40 text-center reveal active" style="transition-delay: 300ms;">
+                    <div class="text-3xl font-black text-slate-heading mb-1 flex justify-center items-baseline">
+                        <span class="counter" data-target="98.2" data-decimals="1">0</span><span class="text-lg font-bold ml-0.5">%</span>
+                    </div>
+                    <div class="text-xs uppercase tracking-widest font-semibold text-slate-body/70">Resolution Rate</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works Section -->
+    <section class="py-24" id="how-it-works">
+        <div class="max-w-container-max mx-auto px-gutter">
+            <div class="text-center max-w-xl mx-auto mb-16 reveal">
+                <h2 class="text-3xl font-extrabold text-slate-heading mb-4 tracking-tight">How It Works</h2>
+                <p class="text-slate-body text-base">A transparent, automated flow designed to turn local reports into civic solutions.</p>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <!-- Step 1 -->
+                <div class="group p-8 rounded-card bg-slate-50/50 apple-shadow-hover border border-outline/35 transition-all reveal">
+                    <div class="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary mb-6 group-hover:scale-105 transition-transform">
+                        <span class="material-symbols-outlined text-2xl font-semibold">photo_camera</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-heading mb-3">1. Snap & Auto-Detect</h3>
+                    <p class="text-slate-body leading-relaxed text-sm">
+                        Take a photo of any civic issue. Our built-in AI automatically tags the category, details, and pinpoints your location.
+                    </p>
+                </div>
+                
+                <!-- Step 2 -->
+                <div class="group p-8 rounded-card bg-slate-50/50 apple-shadow-hover border border-outline/35 transition-all reveal" style="transition-delay: 100ms;">
+                    <div class="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary mb-6 group-hover:scale-105 transition-transform">
+                        <span class="material-symbols-outlined text-2xl font-semibold">fact_check</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-heading mb-3">2. Verify & Route</h3>
+                    <p class="text-slate-body leading-relaxed text-sm">
+                        Nearby citizens review and verify details to prevent duplicates. Once confirmed, the issue gets routed to the correct ward department.
+                    </p>
+                </div>
+                
+                <!-- Step 3 -->
+                <div class="group p-8 rounded-card bg-slate-50/50 apple-shadow-hover border border-outline/35 transition-all reveal" style="transition-delay: 200ms;">
+                    <div class="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary mb-6 group-hover:scale-105 transition-transform">
+                        <span class="material-symbols-outlined text-2xl font-semibold">verified_user</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-heading mb-3">3. Track & Resolve</h3>
+                    <p class="text-slate-body leading-relaxed text-sm">
+                        Monitor live status updates from municipal teams. Get notified the second it's marked resolved, complete with photographic proof.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="py-24 bg-slate-50/30 border-t border-outline/30" id="features">
+        <div class="max-w-container-max mx-auto px-gutter">
+            <div class="text-center max-w-xl mx-auto mb-16 reveal">
+                <h2 class="text-3xl font-extrabold text-slate-heading mb-4 tracking-tight">Powerful Features</h2>
+                <p class="text-slate-body text-base">State-of-the-art tools designed for modern, efficient urban governance.</p>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Feature 1 -->
+                <div class="bg-white p-8 rounded-card apple-shadow border border-outline/40 transition-all hover:border-primary/20 reveal">
+                    <div class="flex gap-6 items-start">
+                        <div class="p-3 rounded-2xl bg-slate-50 text-primary border border-outline/50">
+                            <span class="material-symbols-outlined text-2xl">visibility</span>
+                        </div>
+                        <div>
+                            <h4 class="text-[18px] font-bold text-slate-heading mb-2">AI Vision Detection</h4>
+                            <p class="text-slate-body text-sm leading-relaxed">
+                                Our neural network instantly detects road damage, water leakage, waste dumping, and street light outages, classifying them on upload.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Feature 2 -->
+                <div class="bg-white p-8 rounded-card apple-shadow border border-outline/40 transition-all hover:border-primary/20 reveal" style="transition-delay: 100ms;">
+                    <div class="flex gap-6 items-start">
+                        <div class="p-3 rounded-2xl bg-slate-50 text-primary border border-outline/50">
+                            <span class="material-symbols-outlined text-2xl">route</span>
+                        </div>
+                        <div>
+                            <h4 class="text-[18px] font-bold text-slate-heading mb-2">Intelligent Routing</h4>
+                            <p class="text-slate-body text-sm leading-relaxed">
+                                Dispatch issues directly to corresponding local agencies based on real-time municipal jurisdiction and department responsibilities.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Feature 3 -->
+                <div class="bg-white p-8 rounded-card apple-shadow border border-outline/40 transition-all hover:border-primary/20 reveal" style="transition-delay: 200ms;">
+                    <div class="flex gap-6 items-start">
+                        <div class="p-3 rounded-2xl bg-slate-50 text-primary border border-outline/50">
+                            <span class="material-symbols-outlined text-2xl">insights</span>
+                        </div>
+                        <div>
+                            <h4 class="text-[18px] font-bold text-slate-heading mb-2">Predictive Analytics</h4>
+                            <p class="text-slate-body text-sm leading-relaxed">
+                                Helps local councils identify high-risk infrastructure corridors before failures occur, utilizing historical citizen reporting data.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Feature 4 -->
+                <div class="bg-white p-8 rounded-card apple-shadow border border-outline/40 transition-all hover:border-primary/20 reveal" style="transition-delay: 300ms;">
+                    <div class="flex gap-6 items-start">
+                        <div class="p-3 rounded-2xl bg-slate-50 text-primary border border-outline/50">
+                            <span class="material-symbols-outlined text-2xl">military_tech</span>
+                        </div>
+                        <div>
+                            <h4 class="text-[18px] font-bold text-slate-heading mb-2">Civic Rewards</h4>
+                            <p class="text-slate-body text-sm leading-relaxed">
+                                Citizen verification, reporting, and constructive engagement are recognized with points, leadership points, and civic badges.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Live Issue Map Preview Section -->
+    <section class="py-24" id="map">
+        <div class="max-w-container-max mx-auto px-gutter">
+            <div class="text-center max-w-xl mx-auto mb-16 reveal">
+                <h2 class="text-3xl font-extrabold text-slate-heading mb- tracking-tight">Live Issue Map</h2>
+                <p class="text-slate-body text-base">Real-time status updates of active and resolved issues across our neighborhoods.</p>
+            </div>
+            
+            <div class="bg-white rounded-[32px] overflow-hidden apple-shadow-lg border border-outline/60 reveal">
+                <div class="grid grid-cols-1 lg:grid-cols-4 h-[650px] lg:h-[550px]">
+                    <!-- Sidebar list -->
+                    <div class="lg:col-span-1 border-r border-outline/60 bg-white p-6 flex flex-col h-full overflow-hidden">
+                        <!-- Filters -->
+                        <div class="mb-5 flex flex-col gap-3">
+                            <h3 class="text-lg font-bold text-slate-heading">Recent Reports</h3>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button onclick="filterReports('all')" id="filter-btn-all" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-primary text-on-primary border border-primary transition-all">All</button>
+                                <button onclick="filterReports('roads')" id="filter-btn-roads" class="px-3 py-1.5 rounded-full text-xs font-medium text-slate-body hover:bg-slate-50 border border-outline transition-all">Roads</button>
+                                <button onclick="filterReports('sanitation')" id="filter-btn-sanitation" class="px-3 py-1.5 rounded-full text-xs font-medium text-slate-body hover:bg-slate-50 border border-outline transition-all">Sanitation</button>
+                            </div>
+                        </div>
+                        
+                        <!-- List Container -->
+                        <div id="reports-list" class="flex-1 overflow-y-auto space-y-3 pr-1">
+                            <!-- Report Item 1 -->
+                            <div class="report-item p-4 rounded-xl border border-outline/65 hover:border-primary/20 hover:bg-slate-50/20 cursor-pointer transition-all active:scale-[0.98]" data-category="roads">
+                                <div class="flex justify-between items-start mb-2">
+                                    <span class="text-[10px] font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-md">Resolved</span>
+                                    <span class="text-[10px] text-slate-body/55">2h ago</span>
+                                </div>
+                                <p class="text-sm font-bold text-slate-heading mb-0.5">Large Pothole</p>
+                                <p class="text-xs text-slate-body flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">location_on</span>Oak Street, Ward 5</p>
+                            </div>
+                            <!-- Report Item 2 -->
+                            <div class="report-item p-4 rounded-xl border border-outline/65 hover:border-primary/20 hover:bg-slate-50/20 cursor-pointer transition-all active:scale-[0.98]" data-category="sanitation">
+                                <div class="flex justify-between items-start mb-2">
+                                    <span class="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md">Under Review</span>
+                                    <span class="text-[10px] text-slate-body/55">4h ago</span>
+                                </div>
+                                <p class="text-sm font-bold text-slate-heading mb-0.5">Water Leakage</p>
+                                <p class="text-xs text-slate-body flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">location_on</span>Maple Ave, Sector 12</p>
+                            </div>
+                            <!-- Report Item 3 -->
+                            <div class="report-item p-4 rounded-xl border border-outline/65 hover:border-primary/20 hover:bg-slate-50/20 cursor-pointer transition-all active:scale-[0.98]" data-category="roads">
+                                <div class="flex justify-between items-start mb-2">
+                                    <span class="text-[10px] font-bold text-[#2F7D5A] bg-[#EAF6F0] px-2 py-0.5 rounded-md">In Progress</span>
+                                    <span class="text-[10px] text-slate-body/55">1d ago</span>
+                                </div>
+                                <p class="text-sm font-bold text-slate-heading mb-0.5">Broken Streetlight</p>
+                                <p class="text-xs text-slate-body flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">location_on</span>Grand Boulevard</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Map Canvas Mockup -->
+                    <div class="lg:col-span-3 relative bg-slate-100 h-full">
+                        <img alt="Interactive city map" class="absolute inset-0 w-full h-full object-cover opacity-60" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDYd9rWOP_jypx289M4oYqIXXb8IZXlv6jLT1QO4iGyzovH6NAPpRRKQDlS9RcYRaiLuktOVd9zdVUZVx8z3giv-ic3bRgUb2UlPjX6qZGNiZiiCXO16P2F2WlV0dt3hhvL8clfzmns-LnGG3RAnFS8k2ETpDI5WJnU0itjZfJ8Ljc4p7c72DU1-eP-l68-ZQTs8WKYXyAtbxcdjKaXrlk1STmw9rZ-mm6KU95oqo1ghNktG8lJQyfuKVP8qSPW4zg8vfdvBncPL926"/>
+                        
+                        <!-- Pulsing Hotspots -->
+                        <div class="absolute inset-0 pointer-events-none">
+                            <!-- Pin 1 -->
+                            <div class="absolute top-[35%] left-[25%] pointer-events-auto cursor-pointer group" onclick="alert('Oak Street Pothole: Status - Resolved')">
+                                <span class="flex h-5 w-5 relative">
+                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                                    <span class="relative inline-flex rounded-full h-5 w-5 bg-green-500 border-2 border-white shadow-md"></span>
+                                </span>
+                            </div>
+                            <!-- Pin 2 -->
+                            <div class="absolute top-[48%] left-[62%] pointer-events-auto cursor-pointer group" onclick="alert('Maple Ave Leakage: Status - Under Review')">
+                                <span class="flex h-5 w-5 relative">
+                                    <span class="ping-slow absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                                    <span class="relative inline-flex rounded-full h-5 w-5 bg-amber-500 border-2 border-white shadow-md"></span>
+                                </span>
+                            </div>
+                            <!-- Pin 3 -->
+                            <div class="absolute top-[65%] left-[45%] pointer-events-auto cursor-pointer group" onclick="alert('Grand Boulevard Streetlight: Status - In Progress')">
+                                <span class="flex h-5 w-5 relative">
+                                    <span class="ping-slow absolute inline-flex h-full w-full rounded-full bg-[#2F7D5A] opacity-75"></span>
+                                    <span class="relative inline-flex rounded-full h-5 w-5 bg-[#25684A] border-2 border-white shadow-md"></span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Citizen Leaderboard Preview Section -->
+    <section class="py-24 bg-slate-50/40 border-y border-outline/35" id="leaderboard">
+        <div class="max-w-container-max mx-auto px-gutter">
+            <div class="text-center max-w-xl mx-auto mb-16 reveal">
+                <div class="text-primary font-bold text-xs uppercase tracking-widest mb-3 flex justify-center items-center gap-1.5">
+                    <span class="material-symbols-outlined text-[18px]">workspace_premium</span>
+                    Top Contributors
+                </div>
+                <h2 class="text-3xl font-extrabold text-slate-heading mb-4 tracking-tight">Citizen Leaderboard</h2>
+                <p class="text-slate-body text-base">Meet the community leaders helping catalog issues and make our neighborhoods cleaner.</p>
+            </div>
+            
+            <div class="max-w-3xl mx-auto reveal">
+                <!-- Leaderboard Grid -->
+                <div id="leaderboard-list" class="bg-white rounded-card apple-shadow border border-outline/50 p-6 sm:p-8 space-y-4">
+                    <!-- Leader 1 -->
+                    <div class="flex items-center justify-between p-4 rounded-2xl hover:bg-slate-50/50 transition-colors">
+                        <div class="flex items-center gap-4">
+                            <!-- Rank -->
+                            <span class="w-6 text-center font-black text-primary text-lg">1</span>
+                            <!-- Avatar Bubble -->
+                            <div class="w-11 h-11 rounded-full bg-gradient-to-tr from-primary to-green-400 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-primary/10">
+                                AM
+                            </div>
+                            <!-- Details -->
+                            <div>
+                                <h4 class="font-bold text-slate-heading">Aarav Mehta</h4>
+                                <span class="inline-flex items-center gap-1 text-[11px] text-primary font-semibold bg-primary/5 px-2 py-0.5 rounded-full mt-0.5">
+                                    <span class="material-symbols-outlined text-[12px] font-bold">verified</span>
+                                    Civic Champion
+                                </span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-slate-heading font-black text-[18px]">1,420</span>
+                            <span class="text-[10px] uppercase font-bold text-slate-body/50 block">Points</span>
+                        </div>
+                    </div>
+                    
+                    <hr class="border-outline/50">
+                    
+                    <!-- Leader 2 -->
+                    <div class="flex items-center justify-between p-4 rounded-2xl hover:bg-slate-50/50 transition-colors">
+                        <div class="flex items-center gap-4">
+                            <!-- Rank -->
+                            <span class="w-6 text-center font-bold text-slate-body/60 text-lg">2</span>
+                            <!-- Avatar Bubble -->
+                            <div class="w-11 h-11 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-600 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-emerald-500/10">
+                                PS
+                            </div>
+                            <!-- Details -->
+                            <div>
+                                <h4 class="font-bold text-slate-heading">Priya Sharma</h4>
+                                <span class="inline-flex items-center gap-1 text-[11px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded-full mt-0.5">
+                                    <span class="material-symbols-outlined text-[12px] font-bold">eco</span>
+                                    Green Guardian
+                                </span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-slate-heading font-black text-[18px]">1,280</span>
+                            <span class="text-[10px] uppercase font-bold text-slate-body/50 block">Points</span>
+                        </div>
+                    </div>
+                    
+                    <hr class="border-outline/50">
+                    
+                    <!-- Leader 3 -->
+                    <div class="flex items-center justify-between p-4 rounded-2xl hover:bg-slate-50/50 transition-colors">
+                        <div class="flex items-center gap-4">
+                            <!-- Rank -->
+                            <span class="w-6 text-center font-bold text-slate-body/60 text-lg">3</span>
+                            <!-- Avatar Bubble -->
+                            <div class="w-11 h-11 rounded-full bg-gradient-to-tr from-slate-400 to-slate-600 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-slate-400/10">
+                                RD
+                            </div>
+                            <!-- Details -->
+                            <div>
+                                <h4 class="font-bold text-slate-heading">Rohan Das</h4>
+                                <span class="inline-flex items-center gap-1 text-[11px] text-orange-600 font-semibold bg-orange-50 px-2 py-0.5 rounded-full mt-0.5">
+                                    <span class="material-symbols-outlined text-[12px] font-bold">visibility</span>
+                                    Street Watcher
+                                </span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-slate-heading font-black text-[18px]">1,150</span>
+                            <span class="text-[10px] uppercase font-bold text-slate-body/50 block">Points</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- CTA link -->
+                <div class="text-center mt-8">
+                    <a href="#" class="inline-flex items-center gap-1 text-sm font-bold text-primary hover:underline hover:scale-105 transition-transform">
+                        Explore Leaderboard & Rewards
+                        <span class="material-symbols-outlined text-sm font-bold">arrow_forward</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Testimonials Section -->
+    <section class="py-24 bg-white" id="testimonials">
+        <div class="max-w-container-max mx-auto px-gutter">
+            <div class="text-center max-w-xl mx-auto mb-16 reveal">
+                <h2 class="text-3xl font-extrabold text-slate-heading mb-4 tracking-tight">Voices of the Community</h2>
+                <p class="text-slate-body text-base">Read how citizens, neighborhood leaders, and ward commissioners view CivicSense AI.</p>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <!-- Testimonial 1 -->
+                <div class="bg-white p-8 rounded-card border border-outline/65 apple-shadow reveal">
+                    <div class="flex items-center gap-4 mb-6">
+                        <div class="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center text-primary font-bold text-sm">
+                            SJ
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-slate-heading text-sm">Sarah Jenkins</h4>
+                            <span class="text-[11px] font-bold text-primary uppercase">Citizen Reporter</span>
+                        </div>
+                    </div>
+                    <p class="text-slate-body leading-relaxed text-sm italic">
+                        "I reported a recurring water leak in my alley, and thanks to CivicSense, it was resolved within 48 hours. The transparency of the tracking system is a game changer."
+                    </p>
+                </div>
+                
+                <!-- Testimonial 2 -->
+                <div class="bg-white p-8 rounded-card border border-outline/65 apple-shadow reveal" style="transition-delay: 100ms;">
+                    <div class="flex items-center gap-4 mb-6">
+                        <div class="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center text-primary font-bold text-sm">
+                            MC
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-slate-heading text-sm">Marcus Chen</h4>
+                            <span class="text-[11px] font-bold text-primary uppercase">Local Business Owner</span>
+                        </div>
+                    </div>
+                    <p class="text-slate-body leading-relaxed text-sm italic">
+                        "The AI vision detection is incredible. I just took a photo of the damaged sidewalk outside my shop, and the system instantly classified the severity for the council."
+                    </p>
+                </div>
+                
+                <!-- Testimonial 3 -->
+                <div class="bg-white p-8 rounded-card border border-outline/65 apple-shadow reveal" style="transition-delay: 200ms;">
+                    <div class="flex items-center gap-4 mb-6">
+                        <div class="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center text-primary font-bold text-sm">
+                            RT
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-slate-heading text-sm">Robert Thompson</h4>
+                            <span class="text-[11px] font-bold text-primary uppercase">Ward Leader</span>
+                        </div>
+                    </div>
+                    <p class="text-slate-body leading-relaxed text-sm italic">
+                        "Being able to see heatmaps of reports helps us present concrete evidence to local municipal departments. It makes our neighborhood advocacy data-driven."
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Final CTA Section -->
+    <section class="py-24 bg-gradient-to-r from-primary to-emerald-700 text-on-primary text-center relative overflow-hidden">
+        <!-- Glow accents -->
+        <div class="absolute top-0 left-1/4 w-96 h-96 bg-white/10 blur-3xl rounded-full"></div>
+        <div class="absolute bottom-0 right-1/4 w-96 h-96 bg-white/5 blur-2xl rounded-full"></div>
+        
+        <div class="max-w-container-max mx-auto px-gutter relative z-10 reveal">
+            <h2 class="text-3xl sm:text-[44px] font-black tracking-tight mb-5 leading-tight">Become a Community Hero</h2>
+            <p class="text-base sm:text-lg text-white/80 max-w-xl mx-auto mb-10 leading-relaxed">
+                Join thousands of citizens making their neighborhoods safer, cleaner, and smarter every single day.
+            </p>
+            <button onclick="openModal()" class="bg-white text-primary px-10 py-4.5 rounded-full font-extrabold text-base hover:scale-105 active:scale-95 shadow-xl hover:shadow-white/10 transition-all">
+                Start Reporting Now
+            </button>
+        </div>
+    </section>
+
+    <!-- Footer Section -->
+    <footer class="bg-white py-16 border-t border-outline/50 text-slate-body">
+        <div class="max-w-container-max mx-auto px-gutter grid grid-cols-1 md:grid-cols-4 gap-12">
+            <!-- Brand Info -->
+            <div class="col-span-1">
+                <a href="#" class="flex items-center gap-2 mb-5">
+                    <div class="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-white font-bold">
+                        <span class="material-symbols-outlined text-[18px]">campaign</span>
+                    </div>
+                    <span class="font-bold text-lg text-slate-heading">CivicSense</span>
+                </a>
+                <p class="text-xs leading-relaxed mb-6">
+                    Revolutionizing community and municipal collaborations through modern, secure, and accessible AI technologies.
+                </p>
+                <div class="flex gap-4">
+                    <a href="#" class="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center border border-outline hover:text-primary transition-colors">
+                        <span class="material-symbols-outlined text-lg">public</span>
+                    </a>
+                    <a href="#" class="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center border border-outline hover:text-primary transition-colors">
+                        <span class="material-symbols-outlined text-lg">share</span>
+                    </a>
+                    <a href="#" class="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center border border-outline hover:text-primary transition-colors">
+                        <span class="material-symbols-outlined text-lg">forum</span>
+                    </a>
+                </div>
+            </div>
+            
+            <!-- Quick Links -->
+            <div>
+                <h5 class="font-bold text-slate-heading text-sm uppercase tracking-wider mb-5">Platform</h5>
+                <ul class="space-y-3 text-sm font-medium">
+                    <li><a href="#features" class="hover:text-primary transition-colors">Features</a></li>
+                    <li><a href="#map" class="hover:text-primary transition-colors">Live Map</a></li>
+                    <li><a href="#leaderboard" class="hover:text-primary transition-colors">Leaderboard</a></li>
+                    <li><a href="#" class="hover:text-primary transition-colors">Citizen Rewards</a></li>
+                </ul>
+            </div>
+            
+            <!-- Legal -->
+            <div>
+                <h5 class="font-bold text-slate-heading text-sm uppercase tracking-wider mb-5">Ethics & Legal</h5>
+                <ul class="space-y-3 text-sm font-medium">
+                    <li><a href="#" class="hover:text-primary transition-colors">Privacy Policy</a></li>
+                    <li><a href="#" class="hover:text-primary transition-colors">Terms of Service</a></li>
+                    <li><a href="#" class="hover:text-primary transition-colors">Municipal Guidelines</a></li>
+                    <li><a href="#" class="hover:text-primary transition-colors">AI Safety Guidelines</a></li>
+                </ul>
+            </div>
+            
+            <!-- Contact -->
+            <div>
+                <h5 class="font-bold text-slate-heading text-sm uppercase tracking-wider mb-5">Contact</h5>
+                <p class="text-sm leading-relaxed mb-3">Questions? Reach out to support teams or local ward representatives.</p>
+                <a href="mailto:support@civicsense.ai" class="text-sm font-bold text-primary hover:underline">support@civicsense.ai</a>
+            </div>
+        </div>
+        
+        <div class="max-w-container-max mx-auto px-gutter mt-16 pt-8 border-t border-outline/50 text-center text-xs">
+            © 2026 CivicSense AI. Built with Apple-inspired minimalist design guidelines. All rights reserved.
+        </div>
+    </footer>
+
+    <!-- Report Issue Modal (Popup Modal card) -->
+    <div id="report-modal" class="fixed inset-0 z-50 overflow-y-auto hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <!-- Backdrop -->
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity" onclick="closeModal()"></div>
+        
+        <!-- Modal Card container -->
+        <div class="flex min-h-full items-end justify-center p-4 sm:items-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-[28px] bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg border border-outline p-6 sm:p-8 apple-shadow-lg">
+                <!-- Header -->
+                <div class="flex justify-between items-start mb-6">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-primary text-2xl font-bold">campaign</span>
+                        <h3 class="text-xl font-bold text-slate-heading" id="modal-title">Report a Civic Issue</h3>
+                    </div>
+                    <button onclick="closeModal()" class="text-slate-body/50 hover:text-slate-heading p-1.5 rounded-full hover:bg-slate-100 transition-colors">
+                        <span class="material-symbols-outlined">close</span>
+                    </button>
+                </div>
+                
+                <!-- Mock Form Content -->
+                <div id="modal-form-content" class="space-y-5">
+                    <!-- Photo upload -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-heading uppercase tracking-wider mb-2">Upload Photo</label>
+                        <div onclick="simulateUpload()" class="border-2 border-dashed border-outline hover:border-primary/50 cursor-pointer rounded-2xl p-6 text-center hover:bg-slate-50/50 transition-all flex flex-col items-center justify-center gap-2 group">
+                            <span class="material-symbols-outlined text-3xl text-slate-body/60 group-hover:text-primary group-hover:scale-105 transition-all">add_a_photo</span>
+                            <span class="text-sm font-semibold text-slate-heading" id="upload-status-text">Click to choose image or drag photo here</span>
+                            <span class="text-xs text-slate-body/60">Supports JPG, PNG (Simulated AI auto-categorization)</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Category Selection -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-heading uppercase tracking-wider mb-2">Select Category</label>
+                        <select id="form-category" class="w-full rounded-xl border border-outline px-4 py-2.5 text-sm text-slate-heading focus:border-primary focus:ring-1 focus:ring-primary transition-all">
+                            <option value="roads">Road Damage / Pothole</option>
+                            <option value="sanitation">Sanitation / Waste Dump</option>
+                            <option value="water">Water Leakage / Pipe Damage</option>
+                            <option value="utility">Utility / Street Light Out</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Description -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-heading uppercase tracking-wider mb-2">Description</label>
+                        <textarea id="form-description" rows="3" placeholder="Provide extra details (e.g. Near ward office...)" class="w-full rounded-xl border border-outline px-4 py-2.5 text-sm text-slate-heading focus:border-primary focus:ring-1 focus:ring-primary transition-all"></textarea>
+                    </div>
+                    
+                    <!-- Action Submit -->
+                    <div class="pt-2 flex justify-end gap-3">
+                        <button onclick="closeModal()" type="button" class="px-5 py-2.5 rounded-full border border-outline text-slate-body text-sm font-semibold hover:bg-slate-50 transition-colors">Cancel</button>
+                        <button onclick="submitReport()" type="button" class="bg-primary text-on-primary px-6 py-2.5 rounded-full text-sm font-semibold hover:opacity-95 active:scale-95 transition-all">Submit Report</button>
+                    </div>
+                </div>
+                
+                <!-- Mock AI Processing Screen -->
+                <div id="modal-processing-content" class="hidden py-8 flex flex-col items-center justify-center text-center gap-4">
+                    <!-- Spinner/Scanning Animation -->
+                    <div class="relative w-16 h-16 flex items-center justify-center">
+                        <div class="w-16 h-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
+                        <span class="material-symbols-outlined text-primary text-2xl absolute animate-pulse">psychology</span>
+                    </div>
+                    <h4 class="font-bold text-slate-heading text-lg mt-2">CivicSense AI Processing</h4>
+                    <p class="text-slate-body text-sm max-w-xs">Scanning image landmarks, geo-metadata and matching ward database...</p>
+                </div>
+                
+                <!-- Mock Success Screen -->
+                <div id="modal-success-content" class="hidden py-8 flex flex-col items-center justify-center text-center gap-4">
+                    <div class="w-16 h-16 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-500 shadow-md">
+                        <span class="material-symbols-outlined text-3xl font-bold">check_circle</span>
+                    </div>
+                    <h4 class="font-bold text-slate-heading text-lg mt-2">Issue Successfully Filed!</h4>
+                    <p class="text-slate-body text-sm max-w-sm" id="success-status-text">Your report is classified and routed to Ward 5 sanitation team. Watch the map updates in real time.</p>
+                    <button onclick="closeModal()" class="mt-4 bg-slate-900 text-white px-6 py-2.5 rounded-full text-sm font-bold hover:opacity-95 transition-all">Done</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript code implementation -->    <script type="module">
+        import { db } from "./firebase.js";
+        import { loginWithGoogle, logoutUser, setupAuthListener } from "./auth.js";
+        import { seedDatabaseIfEmpty } from "./seed.js";
+        import { 
+            collection, 
+            query, 
+            orderBy, 
+            limit, 
+            onSnapshot, 
+            getDocs 
+        } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // Expose modal and filtering triggers to window for onclick callbacks
+        window.openModal = () => { window.location.href = "report.html"; };
+        window.filterReports = filterReports;
+        window.googleSignIn = async () => {
+            try {
+                await loginWithGoogle();
+            } catch (err) {
+                alert("Login failed: " + err.message);
+            }
+        };
+        window.logout = async () => {
+            try {
+                await logoutUser();
+            } catch (err) {
+                alert("Logout failed: " + err.message);
+            }
+        };
+
+        // Scroll reveals IntersectionObserver
+        const reveals = document.querySelectorAll('.reveal');
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('active');
+                }
+            });
+        }, { threshold: 0.05, rootMargin: "0px 0px -50px 0px" });
+        reveals.forEach(el => observer.observe(el));
+
+        // Setup Auth UI Listener
+        setupAuthListener((user) => {
+            const navCtas = document.getElementById("nav-action-ctas");
+            if (navCtas) {
+                if (user) {
+                    navCtas.innerHTML = `
+                        <a href="citizen.html" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-heading hover:text-primary transition-colors px-3 py-2">
+                            <img src="${user.photoURL || 'https://api.dicebear.com/7.x/bottts/svg?seed=' + user.uid}" class="w-6 h-6 rounded-full border border-outline" alt="${user.name}">
+                            <span>My Profile</span>
+                        </a>
+                        <button onclick="logout()" class="text-sm font-semibold text-rose-600 hover:text-rose-700 transition-colors px-3 py-2">Sign Out</button>
+                        <button onclick="openModal()" class="bg-primary text-on-primary px-5 py-2.5 rounded-full text-sm font-semibold hover:opacity-95 active:scale-95 hover:shadow-lg hover:shadow-primary/20 transition-all">
+                            Report Issue
+                        </button>
+                    `;
+                } else {
+                    navCtas.innerHTML = `
+                        <button onclick="googleSignIn()" class="text-sm font-semibold text-slate-heading hover:text-primary transition-colors px-3 py-2">Sign In</button>
+                        <button onclick="openModal()" class="bg-primary text-on-primary px-5 py-2.5 rounded-full text-sm font-semibold hover:opacity-95 active:scale-95 hover:shadow-lg hover:shadow-primary/20 transition-all">
+                            Report Issue
+                        </button>
+                    `;
+                }
+            }
+        });
+
+        // Initialize and seed database if empty
+        seedDatabaseIfEmpty().then(() => {
+            loadLeaderboard();
+            loadStats();
+            loadReportsAndPins();
+        });
+
+        // Load Leaderboard from Firestore
+        function loadLeaderboard() {
+            const list = document.getElementById("leaderboard-list");
+            if (!list) return;
+
+            const q = query(collection(db, "users"), orderBy("reputation", "desc"), limit(5));
+            onSnapshot(q, (snapshot) => {
+                list.innerHTML = "";
+                let rank = 1;
+                snapshot.forEach((doc) => {
+                    const user = doc.data();
+                    const item = document.createElement("div");
+                    item.className = "flex items-center justify-between p-4 rounded-2xl hover:bg-slate-50/50 transition-colors";
+                    
+                    let roleBadge = "Citizen";
+                    let badgeClass = "text-slate-600 bg-slate-100 border border-slate-200";
+                    let icon = "person";
+
+                    if (user.reputation >= 1500) {
+                        roleBadge = "City Champion";
+                        badgeClass = "text-primary bg-primary/5 border border-primary/20";
+                        icon = "military_tech";
+                    } else if (user.reputation >= 1000) {
+                        roleBadge = "Community Hero";
+                        badgeClass = "text-emerald-700 bg-emerald-50 border border-emerald-100";
+                        icon = "verified";
+                    } else if (user.reputation >= 500) {
+                        roleBadge = "Guardian";
+                        badgeClass = "text-blue-700 bg-blue-50 border border-blue-100";
+                        icon = "shield";
+                    } else if (user.reputation >= 200) {
+                        roleBadge = "Volunteer";
+                        badgeClass = "text-amber-700 bg-amber-50 border border-amber-100";
+                        icon = "volunteer_activism";
+                    }
+
+
+                    item.innerHTML = `
+                        <div class="flex items-center gap-4">
+                            <span class="w-6 text-center font-black ${rank === 1 ? 'text-primary text-lg' : 'text-slate-body/60 text-base'}">${rank}</span>
+                            <img src="${user.photoURL || 'https://api.dicebear.com/7.x/bottts/svg?seed=' + user.uid}" class="w-11 h-11 rounded-full border border-outline/50 shadow-md shadow-primary/5" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${user.uid}'">
+                            <div>
+                                <h4 class="font-bold text-slate-heading">${user.name}</h4>
+                                <span class="inline-flex items-center gap-1 text-[11px] font-semibold ${badgeClass} px-2 py-0.5 rounded-full mt-0.5">
+                                    <span class="material-symbols-outlined text-[12px] font-bold">${icon}</span>
+                                    ${roleBadge}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-slate-heading font-black text-[18px]">${user.reputation.toLocaleString()}</span>
+                            <span class="text-[10px] uppercase font-bold text-slate-body/50 block">Points</span>
+                        </div>
+                    `;
+                    list.appendChild(item);
+                    if (rank < snapshot.size) {
+                        const hr = document.createElement("hr");
+                        hr.className = "border-outline/50";
+                        list.appendChild(hr);
+                    }
+                    rank++;
+                });
+            });
+        }
+
+        // Load dynamic counters stats
+        function loadStats() {
+            onSnapshot(collection(db, "reports"), (snapshot) => {
+                const total = snapshot.size;
+                const resolved = snapshot.docs.filter(d => d.data().status === "resolved").length;
+                const resolutionRate = total > 0 ? (resolved / total * 100) : 0;
+                
+                // Get unique users for active citizens count
+                getDocs(collection(db, "users")).then((usersSnap) => {
+                    const activeCount = usersSnap.size;
+                    
+                    updateCounterValue("stat-resolved", resolved);
+                    updateCounterValue("stat-active-citizens", activeCount);
+                    updateCounterValue("stat-rate", resolutionRate, 1);
+                });
+            });
+        }
+
+        function updateCounterValue(elementId, val, decimals = 0) {
+            const el = document.getElementById(elementId);
+            if (el) {
+                el.dataset.target = val;
+                el.dataset.decimals = decimals;
+                el.innerText = val.toFixed(decimals);
+            }
+        }
+
+        // Counter observer triggers
+        const counters = document.querySelectorAll('.counter');
+        const counterObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const el = entry.target;
+                    if (!el.dataset.started) {
+                        el.dataset.started = 'true';
+                        animateCounter(el);
+                    }
+                }
+            });
+        }, { threshold: 0.1 });
+        counters.forEach(c => counterObserver.observe(c));
+
+        function animateCounter(el) {
+            const target = parseFloat(el.dataset.target || 0);
+            const decimals = parseInt(el.dataset.decimals || 0);
+            const duration = 1500;
+            const startTime = performance.now();
+            
+            function update(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const easeProgress = progress * (2 - progress);
+                const value = easeProgress * target;
+                el.innerText = value.toFixed(decimals);
+                if (progress < 1) {
+                    requestAnimationFrame(update);
+                } else {
+                    el.innerText = target.toFixed(decimals);
+                }
+            }
+            requestAnimationFrame(update);
+        }
+
+        // Load Reports and Pins on map
+        function loadReportsAndPins() {
+            const list = document.getElementById("reports-list");
+            const mapCanvas = document.querySelector("#map img")?.parentElement;
+            if (!list || !mapCanvas) return;
+
+            // Find existing markers and clear them
+            const clearMarkers = () => {
+                const existing = mapCanvas.querySelectorAll(".hotspot-marker");
+                existing.forEach(m => m.remove());
+            };
+
+            const q = query(collection(db, "reports"), orderBy("createdAt", "desc"), limit(8));
+            onSnapshot(q, (snapshot) => {
+                list.innerHTML = "";
+                clearMarkers();
+
+                snapshot.forEach((doc) => {
+                    const report = doc.data();
+                    
+                    // 1. Add item to sidebar list
+                    const item = document.createElement("div");
+                    item.className = "report-item p-4 rounded-xl border border-outline/65 hover:border-primary/20 hover:bg-slate-50/20 cursor-pointer transition-all active:scale-[0.98]";
+                    item.dataset.category = report.category;
+
+                    let badgeColor = "text-amber-600 bg-amber-50";
+                    if (report.status === "resolved") badgeColor = "text-emerald-700 bg-emerald-50";
+                    else if (report.status === "critical") badgeColor = "text-rose-600 bg-rose-50";
+
+                    item.innerHTML = `
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-[10px] font-bold ${badgeColor} px-2 py-0.5 rounded-md uppercase">${report.status}</span>
+                            <span class="text-[10px] text-slate-body/55">${report.severity}</span>
+                        </div>
+                        <p class="text-sm font-bold text-slate-heading mb-0.5">${report.title}</p>
+                        <p class="text-xs text-slate-body flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">location_on</span>${report.location}</p>
+                    `;
+                    item.onclick = () => {
+                        window.location.href = `dashboard.html?reportId=${doc.id}`;
+                    };
+                    list.appendChild(item);
+
+                    // 2. Add marker to mockup map canvas (Linear projection in center area)
+                    const latMin = 19.068, latMax = 19.082;
+                    const lngMin = 72.868, lngMax = 72.888;
+                    const topPct = 100 - ((report.lat - latMin) / (latMax - latMin)) * 100;
+                    const leftPct = ((report.lng - lngMin) / (lngMax - lngMin)) * 100;
+
+                    // Bound percentage to avoid placing outside mockup image
+                    const top = Math.max(10, Math.min(90, topPct));
+                    const left = Math.max(10, Math.min(90, leftPct));
+
+                    const marker = document.createElement("div");
+                    marker.className = "absolute pointer-events-auto cursor-pointer group z-20 hotspot-marker";
+                    marker.style.top = `${top}%`;
+                    marker.style.left = `${left}%`;
+
+                    let markerBg = "bg-primary";
+                    if (report.status === "critical") markerBg = "bg-rose-500";
+                    else if (report.status === "resolved") markerBg = "bg-emerald-500";
+                    else markerBg = "bg-amber-500";
+
+                    marker.innerHTML = `
+                        <span class="flex h-6 w-6 relative">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full ${markerBg} opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-6 w-6 ${markerBg} border-2 border-white shadow-md flex items-center justify-center text-white text-[10px] font-black">!</span>
+                        </span>
+                    `;
+                    marker.onclick = () => {
+                        window.location.href = `dashboard.html?reportId=${doc.id}`;
+                    };
+                    mapCanvas.appendChild(marker);
+                });
+            });
+        }
+
+        // Category filtering logic
+        function filterReports(category) {
+            const filterButtons = document.querySelectorAll('[id^="filter-btn-"]');
+            filterButtons.forEach(btn => {
+                btn.classList.remove('bg-primary', 'text-on-primary', 'border-primary');
+                btn.classList.add('text-slate-body', 'hover:bg-slate-50', 'border-outline');
+            });
+            
+            const activeBtn = document.getElementById(`filter-btn-${category}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-body', 'hover:bg-slate-50', 'border-outline');
+                activeBtn.classList.add('bg-primary', 'text-on-primary', 'border-primary');
+            }
+            
+            const items = document.querySelectorAll('.report-item');
+            items.forEach(item => {
+                const itemCat = item.dataset.category;
+                if (category === 'all' || itemCat === category) {
+                    item.style.display = 'block';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        }
+    </script>
+
+</body>
+</html>
